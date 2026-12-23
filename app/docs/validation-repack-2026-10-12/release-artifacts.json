@@ -1,0 +1,14 @@
+[
+  {
+    "file": "AI 桌面伴侣 Setup 0.11.1-20261012.exe",
+    "bytes": 91639691,
+    "sha256": "948d6d142051c315ba5153067db4313d182efdd523f3d847d1f31a6c54a888d0",
+    "signatureStatus": "NotSigned"
+  },
+  {
+    "file": "AI 桌面伴侣 Setup 0.11.1-20261012.exe.blockmap",
+    "bytes": 95605,
+    "sha256": "4ed8c9575aee195138f33c4131c6c6970bbd57ed4397ac3ea964e6d025da8021",
+    "signatureStatus": "UnknownError"
+  }
+]

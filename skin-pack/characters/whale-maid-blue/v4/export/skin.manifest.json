@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "id": "whale-maid-blue",
+  "version": "v4",
+  "name": "待命名角色",
+  "format": "glb",
+  "model": "character.glb",
+  "preview": "preview.png",
+  "coordinateSystem": {
+    "unit": "meter",
+    "up": "+Y",
+    "front": "+Z"
+  },
+  "animations": {
+    "idle": null,
+    "wave": null,
+    "listening": null,
+    "thinking": null,
+    "speaking": null,
+    "sleeping": null
+  },
+  "morphTargets": {
+    "blinkLeft": null,
+    "blinkRight": null,
+    "mouthOpen": null,
+    "happy": null,
+    "sad": null,
+    "angry": null,
+    "surprised": null,
+    "afraid": null,
+    "confused": null,
+    "shy": null,
+    "proud": null
+  },
+  "display": {
+    "defaultScale": 1,
+    "camera": "fit-to-bounds"
+  },
+  "applicationIntegration": "deferred"
+}

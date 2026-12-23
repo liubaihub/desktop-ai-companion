@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "三维皮肤包 manifest（本项目协议）",
+  "type": "object",
+  "required": ["schemaVersion", "id", "version", "name", "format", "model", "preview", "coordinateSystem", "animations", "morphTargets"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "id": { "type": "string" },
+    "version": { "type": "string" },
+    "name": { "type": "string" },
+    "format": { "const": "glb" },
+    "model": { "type": "string", "pattern": "\\.glb$" },
+    "preview": { "type": "string", "pattern": "\\.png$" },
+    "coordinateSystem": { "type": "object", "required": ["unit", "up", "front"], "properties": { "unit": { "const": "meter" }, "up": { "const": "+Y" }, "front": { "const": "+Z" } } },
+    "animations": { "type": "object", "required": ["idle", "wave", "listening", "thinking", "speaking", "sleeping"], "additionalProperties": { "type": ["string", "null"] } },
+    "morphTargets": { "type": "object", "required": ["blinkLeft", "blinkRight", "mouthOpen", "happy", "sad", "angry", "surprised", "afraid", "confused", "shy", "proud"], "additionalProperties": { "oneOf": [{ "type": "null" }, { "type": "object", "required": ["mesh", "target"], "properties": { "mesh": { "type": "string", "minLength": 1 }, "target": { "type": "string", "minLength": 1 } } }] } }
+  }
+}

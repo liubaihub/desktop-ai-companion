@@ -1,0 +1,50 @@
+{
+  "serverInfo": {
+    "name": "MCP for Blender",
+    "title": null,
+    "version": "1.30.0",
+    "websiteUrl": null,
+    "icons": null
+  },
+  "tools": [
+    "get_addon_status",
+    "disable_telemetry",
+    "get_scene_info",
+    "execute_blender_code",
+    "look"
+  ],
+  "scene": {
+    "meta": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Scene 'Scene' | 1 camera, 3 light, 1 mesh | active node_0 | selected node_0 | mode OBJECT\n\nShowing 5 of 5 (name | type | details | materials | modifiers):\nnode_0 | mesh | 1499718 faces | mat Material.001\nKey | light | area 300.0W\nFill | light | area 150.0W\nRim | light | area 200.0W\nRevisionCamera | camera",
+        "annotations": null,
+        "meta": null
+      }
+    ],
+    "structuredContent": {
+      "result": "Scene 'Scene' | 1 camera, 3 light, 1 mesh | active node_0 | selected node_0 | mode OBJECT\n\nShowing 5 of 5 (name | type | details | materials | modifiers):\nnode_0 | mesh | 1499718 faces | mat Material.001\nKey | light | area 300.0W\nFill | light | area 150.0W\nRim | light | area 200.0W\nRevisionCamera | camera"
+    },
+    "isError": false
+  },
+  "mesh": {
+    "meta": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Code executed successfully: [{\"name\": \"node_0\", \"vertices\": 914008, \"faces\": 1499718, \"attributes\": [\"position\", \".select_vert\", \".hide_vert\", \"StudioBarrier\", \".edge_verts\", \".select_edge\", \".hide_edge\", \"StudioFaceID\", \"StudioSourceFaceID\", \"StudioCandidate\", \"StudioPart\", \".select_poly\", \".hide_poly\", \".corner_vert\", \".corner_edge\", \"custom_normal\", \"UVMap\"]}]\n",
+        "annotations": null,
+        "meta": null
+      }
+    ],
+    "structuredContent": {
+      "result": "Code executed successfully: [{\"name\": \"node_0\", \"vertices\": 914008, \"faces\": 1499718, \"attributes\": [\"position\", \".select_vert\", \".hide_vert\", \"StudioBarrier\", \".edge_verts\", \".select_edge\", \".hide_edge\", \"StudioFaceID\", \"StudioSourceFaceID\", \"StudioCandidate\", \"StudioPart\", \".select_poly\", \".hide_poly\", \".corner_vert\", \".corner_edge\", \"custom_normal\", \"UVMap\"]}]\n"
+    },
+    "isError": false
+  },
+  "raw-inspect": "Error executing code: Connection to Blender lost: [WinError 10054] 远程主机强迫关闭了一个现有的连接。",
+  "error": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [RuntimeError('Error executing code: Connection to Blender lost: [WinError 10054] 远程主机强迫关闭了一个现有的连接。')])])",
+  "guardExitCode": 1,
+  "status": "failed"
+}

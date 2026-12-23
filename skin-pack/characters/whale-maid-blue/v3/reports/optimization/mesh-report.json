@@ -1,0 +1,23 @@
+{
+  "statistics": [
+    {
+      "mesh": "Body",
+      "beforeTriangles": 1484492,
+      "afterTriangles": 95007,
+      "vertices": 48136,
+      "ratio": 0.064,
+      "weldedVertices": 162363
+    },
+    {
+      "mesh": "Head",
+      "beforeTriangles": 15226,
+      "afterTriangles": 4566,
+      "vertices": 3144,
+      "ratio": 0.3,
+      "weldedVertices": 1915
+    }
+  ],
+  "totalTriangles": 99573,
+  "materialChange": "source-generated reflectivity toned down; original 4K maps preserved in high source",
+  "status": "candidate-awaiting-visual-review"
+}

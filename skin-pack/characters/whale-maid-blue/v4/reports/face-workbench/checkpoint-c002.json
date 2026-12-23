@@ -1,0 +1,151 @@
+{
+  "meshName": "node_0",
+  "vertices": 914011,
+  "faces": 1499724,
+  "geometrySha256": "9d22443c5933bfe5521415c4cd128c7cff6a9aee86ad229d8dba1e5dff300fdb",
+  "selectedFaceIDs": [
+    1089167
+  ],
+  "selectedSourceFaceIDs": [
+    1089167
+  ],
+  "selectedCount": 1,
+  "selectedWorldBounds": {
+    "min": [
+      0.2081129550933838,
+      -0.10031808912754059,
+      0.7657138109207153
+    ],
+    "max": [
+      0.20934292674064636,
+      -0.09927041828632355,
+      0.7670699954032898
+    ]
+  },
+  "faceIDsUnique": true,
+  "partCounts": {
+    "-1": 1499724
+  },
+  "uv": [
+    {
+      "name": "UVMap",
+      "sha256": "89155cf6fcb33016205cbc606ed10eeac5a779e781d77f0d555daeeffe438169"
+    }
+  ],
+  "materials": [
+    {
+      "name": "Material.001",
+      "nodes": [
+        [
+          "Principled BSDF",
+          "ShaderNodeBsdfPrincipled",
+          null
+        ],
+        [
+          "Material Output",
+          "ShaderNodeOutputMaterial",
+          null
+        ],
+        [
+          "Image Texture",
+          "ShaderNodeTexImage",
+          "texture_pbr_20250901"
+        ],
+        [
+          "Separate Color",
+          "ShaderNodeSeparateColor",
+          null
+        ],
+        [
+          "Image Texture.001",
+          "ShaderNodeTexImage",
+          "texture_pbr_20250901_metallic-texture_pbr_20250901_roughness"
+        ],
+        [
+          "Normal Map",
+          "ShaderNodeNormalMap",
+          null
+        ],
+        [
+          "Image Texture.002",
+          "ShaderNodeTexImage",
+          "texture_pbr_20250901_normal"
+        ]
+      ],
+      "links": [
+        [
+          "Principled BSDF",
+          "BSDF",
+          "Material Output",
+          "Surface"
+        ],
+        [
+          "Image Texture",
+          "Color",
+          "Principled BSDF",
+          "Base Color"
+        ],
+        [
+          "Separate Color",
+          "Blue",
+          "Principled BSDF",
+          "Metallic"
+        ],
+        [
+          "Separate Color",
+          "Green",
+          "Principled BSDF",
+          "Roughness"
+        ],
+        [
+          "Image Texture.001",
+          "Color",
+          "Separate Color",
+          "Color"
+        ],
+        [
+          "Normal Map",
+          "Normal",
+          "Principled BSDF",
+          "Normal"
+        ],
+        [
+          "Image Texture.002",
+          "Color",
+          "Normal Map",
+          "Color"
+        ]
+      ]
+    }
+  ],
+  "images": [
+    {
+      "name": "texture_pbr_20250901",
+      "size": [
+        4096,
+        4096
+      ],
+      "packed": true
+    },
+    {
+      "name": "texture_pbr_20250901_metallic-texture_pbr_20250901_roughness",
+      "size": [
+        4096,
+        4096
+      ],
+      "packed": true
+    },
+    {
+      "name": "texture_pbr_20250901_normal",
+      "size": [
+        4096,
+        4096
+      ],
+      "packed": true
+    }
+  ],
+  "status": "saved-visual-and-independent-reread-pending",
+  "checkpoint": 2,
+  "source": "C:\\Users\\27396\\Desktop\\APP\\3D 版 AI 桌面伴侣皮肤包\\characters\\whale-maid-blue\\v4\\source\\character-face-base-r01.blend",
+  "sha256": "aec2d9bfaf3b23de9988ab6d6c29803c06bbc599a87176fba429440fa945c2a9"
+}

@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "characterId": "whale-maid-blue",
+  "version": "v1",
+  "requestedAtDate": "2026-10-06",
+  "timezone": "Asia/Shanghai",
+  "request": "根据项目已有的两张参考图生成对应的模型",
+  "status": "awaiting-generation-tool",
+  "inputs": [
+    {
+      "file": "references/reference-expressions.jpg",
+      "dimensions": [
+        1078,
+        718
+      ],
+      "sha256": "ea48dc20774ad939fe935252016982f83a9d21faeed0e56780d464e2433e2be8"
+    },
+    {
+      "file": "references/reference-details.jpg",
+      "dimensions": [
+        1078,
+        718
+      ],
+      "sha256": "c6d8e9a025241fe144a0a9e57db61e087f8ac1fe683edea9a759383d3f84bcb7"
+    }
+  ],
+  "provider": null,
+  "taskId": null,
+  "outputs": [],
+  "blockers": [
+    "No configured 3D generation provider or provider credentials found",
+    "No usable Blender installation found in inspected locations"
+  ],
+  "visualReview": "reports/model-input-review-2026-10-06.md",
+  "remoteTaskSubmitted": false,
+  "modelGenerated": false
+}

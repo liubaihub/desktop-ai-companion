@@ -1,0 +1,64 @@
+{
+  "removedSourceMouthFaces": 126,
+  "facialVertices": 5220,
+  "facialTrianglesBeforeExport": 6138,
+  "morphs": [
+    {
+      "name": "blinkLeft",
+      "changedVertices": 642,
+      "maxDisplacementMeters": 0.02025142332344961
+    },
+    {
+      "name": "blinkRight",
+      "changedVertices": 642,
+      "maxDisplacementMeters": 0.020160270218136482
+    },
+    {
+      "name": "mouthOpen",
+      "changedVertices": 645,
+      "maxDisplacementMeters": 0.010400056945570085
+    },
+    {
+      "name": "happy",
+      "changedVertices": 3977,
+      "maxDisplacementMeters": 0.02213937669777569
+    },
+    {
+      "name": "sad",
+      "changedVertices": 2795,
+      "maxDisplacementMeters": 0.015517583334028709
+    },
+    {
+      "name": "angry",
+      "changedVertices": 2847,
+      "maxDisplacementMeters": 0.01571984969725736
+    },
+    {
+      "name": "surprised",
+      "changedVertices": 645,
+      "maxDisplacementMeters": 0.012400031249654428
+    },
+    {
+      "name": "afraid",
+      "changedVertices": 2792,
+      "maxDisplacementMeters": 0.01451314446999145
+    },
+    {
+      "name": "confused",
+      "changedVertices": 2743,
+      "maxDisplacementMeters": 0.014994169915472278
+    },
+    {
+      "name": "shy",
+      "changedVertices": 3977,
+      "maxDisplacementMeters": 0.01651867506465835
+    },
+    {
+      "name": "proud",
+      "changedVertices": 4532,
+      "maxDisplacementMeters": 0.0166185784658746
+    }
+  ],
+  "method": "Original facial surface and eye appearance retained; added upper/lower eyelid surfaces and lashes, cut original sealed mouth, rebuilt lip region with recessed mouth cavity/teeth/tongue. Morphs share one mesh and vertex order.",
+  "status": "candidate-awaiting-visual-review"
+}

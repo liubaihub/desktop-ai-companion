@@ -1,0 +1,179 @@
+{
+  "object": "node_0",
+  "vertices": 914011,
+  "faces": 1499724,
+  "geometrySha256": "9d22443c5933bfe5521415c4cd128c7cff6a9aee86ad229d8dba1e5dff300fdb",
+  "faceIDsUnique": true,
+  "selectedFaceIDs": [
+    1089167
+  ],
+  "selectedCount": 1,
+  "partCounts": {
+    "-1": 1499720,
+    "8": 4
+  },
+  "barrierEdgeCount": 6,
+  "uv": [
+    {
+      "name": "UVMap",
+      "sha256": "89155cf6fcb33016205cbc606ed10eeac5a779e781d77f0d555daeeffe438169"
+    }
+  ],
+  "packedImages": [
+    {
+      "name": "texture_pbr_20250901",
+      "sha256": "133596fe5dd5fa4fd197052917840e237b663b7048e137f71bcf90ec24d6a93a"
+    },
+    {
+      "name": "texture_pbr_20250901_metallic-texture_pbr_20250901_roughness",
+      "sha256": "7c1de18cd45292d8e155d5ce791a946f1591bc0afd8548e380963fd06dd1572f"
+    },
+    {
+      "name": "texture_pbr_20250901_normal",
+      "sha256": "fa9def7923118ff0b00c766a2f5e97a91f8ff90d714c15f49cda11293492bb34"
+    }
+  ],
+  "materials": [
+    "Material.001"
+  ],
+  "path": "C:\\Users\\27396\\Desktop\\APP\\3D 版 AI 桌面伴侣皮肤包\\characters\\whale-maid-blue\\v4\\source\\mcp-cut-r03-cut.blend",
+  "sha256": "8e2602f7fa38669d66d7727b70d2dbfbd010ce74f23548cb231483ae3e454f22",
+  "attributes": [
+    {
+      "name:x": "position",
+      "type": "FLOAT_VECTOR",
+      "domain": "POINT",
+      "fields": [
+        "rna_type",
+        "vector"
+      ]
+    },
+    {
+      "name:x": ".select_vert",
+      "type": "BOOLEAN",
+      "domain": "POINT",
+      "fields": [
+        "rna_type",
+        "value"
+      ]
+    },
+    {
+      "name:x": "StudioBarrier",
+      "type": "INT",
+      "domain": "EDGE",
+      "fields": [
+        "rna_type",
+        "value"
+      ]
+    },
+    {
+      "name:x": ".edge_verts",
+      "type": "INT32_2D",
+      "domain": "EDGE",
+      "fields": [
+        "rna_type",
+        "value"
+      ]
+    },
+    {
+      "name:x": ".select_edge",
+      "type": "BOOLEAN",
+      "domain": "EDGE",
+      "fields": [
+        "rna_type",
+        "value"
+      ]
+    },
+    {
+      "name:x": "StudioFaceID",
+      "type": "INT",
+      "domain": "FACE",
+      "fields": [
+        "rna_type",
+        "value"
+      ]
+    },
+    {
+      "name:x": "StudioSourceFaceID",
+      "type": "INT",
+      "domain": "FACE",
+      "fields": [
+        "rna_type",
+        "value"
+      ]
+    },
+    {
+      "name:x": "StudioCandidate",
+      "type": "INT",
+      "domain": "FACE",
+      "fields": [
+        "rna_type",
+        "value"
+      ]
+    },
+    {
+      "name:x": "StudioPart",
+      "type": "INT",
+      "domain": "FACE",
+      "fields": [
+        "rna_type",
+        "value"
+      ]
+    },
+    {
+      "name:x": "StudioParentFaceID",
+      "type": "INT",
+      "domain": "FACE",
+      "fields": [
+        "rna_type",
+        "value"
+      ]
+    },
+    {
+      "name:x": ".select_poly",
+      "type": "BOOLEAN",
+      "domain": "FACE",
+      "fields": [
+        "rna_type",
+        "value"
+      ]
+    },
+    {
+      "name:x": ".corner_vert",
+      "type": "INT",
+      "domain": "CORNER",
+      "fields": [
+        "rna_type",
+        "value"
+      ]
+    },
+    {
+      "name:x": ".corner_edge",
+      "type": "INT",
+      "domain": "CORNER",
+      "fields": [
+        "rna_type",
+        "value"
+      ]
+    },
+    {
+      "name:x": "custom_normal",
+      "type": "INT16_2D",
+      "domain": "CORNER",
+      "fields": [
+        "rna_type",
+        "value"
+      ]
+    },
+    {
+      "name:x": "UVMap",
+      "type": "FLOAT2",
+      "domain": "CORNER",
+      "fields": [
+        "rna_type",
+        "vector"
+      ]
+    }
+  ],
+  "status": "independent-numerical-reread"
+}

@@ -1,0 +1,48 @@
+{
+  "passed": true,
+  "version": "0.11.1",
+  "profile": "C:\\Users\\27396\\Desktop\\APP\\3D 版 AI 桌面伴侣\\3D 版 AI 桌面伴侣程序\\docs\\validation-repack-2026-10-12\\packaged-profile-rzJSnw",
+  "checks": [
+    {
+      "name": "应用版本与当前源码一致",
+      "passed": true
+    },
+    {
+      "name": "构建、主进程和 preload 字节完整一致",
+      "passed": true
+    },
+    {
+      "name": "未包含用户配置、Python 环境和开发渲染源码",
+      "passed": true
+    },
+    {
+      "name": "托盘与窗口图标随包存在",
+      "passed": true
+    },
+    {
+      "name": "真实打包进程使用隔离演示配置",
+      "passed": true
+    },
+    {
+      "name": "asar 内 VRM 可被主进程扫描并读取",
+      "passed": true
+    },
+    {
+      "name": "设置预览表情与嘴型按钮可用",
+      "passed": true
+    },
+    {
+      "name": "关闭预览释放画布",
+      "passed": true
+    },
+    {
+      "name": "实际窗口无未处理 JavaScript 异常",
+      "passed": true
+    },
+    {
+      "name": "包内程序正常退出",
+      "passed": true
+    }
+  ],
+  "errors": []
+}

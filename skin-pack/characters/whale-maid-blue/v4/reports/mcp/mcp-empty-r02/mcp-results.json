@@ -1,0 +1,5 @@
+{
+  "error": "RuntimeError('Guard exited before readiness')",
+  "guardExitCode": 1,
+  "status": "failed"
+}

@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "referenceConsistency": {
+    "status": "pending",
+    "reviewer": null,
+    "reviewedAt": null,
+    "evidence": [],
+    "notes": "两类图共用正/左/右/背四视图；检查方向映射、同一姿态和原始描述的外观与结构"
+  },
+  "modelAppearance": {
+    "status": "rejected",
+    "reviewer": "Codex visual inspection",
+    "reviewedAt": "2026-10-07T14:48:51.7312009+00:00",
+    "evidence": [
+      "reports/baseline/minus-y-raw192.png",
+      "reports/baseline/plus-y-raw192.png",
+      "reports/baseline/plus-x-raw192.png",
+      "reports/baseline/minus-x-raw192.png",
+      "reports/baseline/face-minus-y-raw192.png",
+      "reports/baseline/hand-minus-y-raw192.png",
+      "reports/baseline/apron-minus-y-raw192.png",
+      "reports/阶段A-B执行记录.md"
+    ],
+    "notes": "Original source restored and visually inspected; source defects remain. Both semantic segmentation candidates rejected. No new rig, expressions or export accepted."
+  },
+  "deformation": {
+    "status": "pending",
+    "reviewer": null,
+    "reviewedAt": null,
+    "evidence": [],
+    "notes": "骨骼、六组动作、八种表情、眨眼、嘴型逐项检查"
+  },
+  "exportReload": {
+    "status": "pending",
+    "reviewer": null,
+    "reviewedAt": null,
+    "evidence": [],
+    "notes": "独立查看器回读导出 GLB；记录动作、材质及形变结果"
+  }
+}

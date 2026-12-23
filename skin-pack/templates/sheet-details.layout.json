@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "kind": "details",
+  "targetSize": [
+    3072,
+    2048
+  ],
+  "sharedViews": [
+    "assets/views/front.png",
+    "assets/views/left.png",
+    "assets/views/right.png",
+    "assets/views/back.png"
+  ],
+  "detailSource": "character.json#details",
+  "defaultColumns": 7,
+  "overflow": "附页或继续按七列排列，保持独立素材",
+  "finalOutput": "sheets/details.png",
+  "previewOutput": "sheets/details.preview.html"
+}

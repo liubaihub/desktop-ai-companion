@@ -1,0 +1,41 @@
+{
+  "_note": "复制为 backend/config.json 生效。本服务(v2,app.server_v2)只做耳+嘴:仅接受引擎参数;提示词、唤醒词、API Key 都在应用侧 config.json,不会下发给 Python。",
+  "host": "127.0.0.1",
+  "port": 8797,
+  "silence_ms": 600,
+  "bargein_ms": 220,
+  "preroll_ms": 800,
+  "partial_ms": 800,
+  "vad_threshold": 0.5,
+  "asr": {
+    "_note": "language 锁定识别语种。默认 auto 会在噪声/气音上识别出英文(实测吐过 Yeah.),中文场景建议锁 zh;需要中英混说时改回 auto。",
+    "language": "zh",
+    "_hr_note": "以下三项是 sherpa-onnx 的「同音字/近音字替换器」(可选升级位),默认留空不启用。hr_lexicon=汉字->拼音表,hr_rule_fsts=拼音->正确词的规则文件(须用 pynini 生成,Windows 装不了,可用官方 Colab),hr_dict_dir=分词词典目录。前两项都填且文件存在才会启用;配错会自动回退原生识别(不会导致语音不可用)。生成方法见 docs/语音识别热词与纠错.md",
+    "hr_lexicon": "",
+    "hr_rule_fsts": "",
+    "hr_dict_dir": ""
+  },
+  "tts": {
+    "engine": "auto",
+    "model": "vits-zh-hf-fanchen-C",
+    "voice": 0,
+    "ref_audio": "",
+    "speed": 1.0,
+    "output_sr": 0,
+    "_rvc_note": "RVC 变声(声音→声音):基座仍是上面的 sherpa VITS,输出前多一道变声换成目标音色。需先跑 scripts/dev/setup-rvc.ps1 部署 py3.11 环境与模型。",
+    "rvc": {
+      "enabled": false,
+      "model": "haoshengyin",
+      "api_url": "http://127.0.0.1:5050",
+      "device": "cpu:0",
+      "autostart": true,
+      "f0up_key": 0,
+      "index_rate": 0.5,
+      "protect": 0.33,
+      "rms_mix_rate": 1.0,
+      "filter_radius": 3,
+      "output_sr": 0,
+      "startup_timeout": 240
+    }
+  }
+}

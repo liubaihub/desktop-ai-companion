@@ -1,0 +1,44 @@
+# 依赖与构建产物
+node_modules/
+dist/
+release/
+.npm-cache/
+.cache/
+
+# Python 环境与模型
+.venv/
+.rvc-venv/
+.rvc-wheels/
+.wheels/
+backend/models/
+__pycache__/
+*.pyc
+
+# 个人配置与密钥（切勿入仓）
+config.json
+companion-data.json
+.env
+.env.*
+!.env.example
+*.log
+
+# 大模型与建模源文件（保留在原包/云盘）
+*.blend
+*.blend1
+*.blend2
+*.glb
+*.vrm
+*.onnx
+*.pt
+*.pth
+*.index
+*.whl
+*.zip
+*.exe
+*.dll
+
+# 验收与缓存目录
+.acceptance-dist/
+.acceptance-profile/
+.acceptance-renderer-profile/
+.workbuddy/

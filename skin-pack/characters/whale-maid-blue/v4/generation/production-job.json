@@ -1,0 +1,16 @@
+{
+  "status": "stage-B-quality-gate-not-passed-needs-surface-editing",
+  "character": "whale-maid-blue",
+  "version": "v4",
+  "sourceVersion": "v2",
+  "sourceFile": "generation/model-draft.glb",
+  "sourceSha256": "5ed21dad23b72c02bcec12850a4bc6b10abfe7df50017b05ecfbe2528e403405",
+  "scope": "revised-plan-stage-A",
+  "modelReadback": "passed-original-glb-and-saved-blend-reloaded",
+  "visualReview": "baseline-reviewed-defects-recorded-semantic-candidates-rejected",
+  "rig": "not-started",
+  "export": "not-accepted",
+  "originalIndependentViews": "not-present",
+  "cpuTemperatureAdmissionC": 57.62500762939453,
+  "admittedAt": "2026-10-07T22:19:07.09725+08:00"
+}

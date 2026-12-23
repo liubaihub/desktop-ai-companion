@@ -1,0 +1,130 @@
+{
+  "serverInfo": {
+    "name": "MCP for Blender",
+    "title": null,
+    "version": "1.30.0",
+    "websiteUrl": null,
+    "icons": null
+  },
+  "tools": [
+    "get_addon_status",
+    "disable_telemetry",
+    "get_scene_info",
+    "execute_blender_code",
+    "look"
+  ],
+  "scene": {
+    "meta": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Scene 'Scene' | 1 camera, 3 light, 1 mesh | active node_0 | selected node_0 | mode OBJECT\n\nShowing 5 of 5 (name | type | details | materials | modifiers):\nnode_0 | mesh | 1499718 faces | mat Material.001\nKey | light | area 300.0W\nFill | light | area 150.0W\nRim | light | area 200.0W\nRevisionCamera | camera",
+        "annotations": null,
+        "meta": null
+      }
+    ],
+    "structuredContent": {
+      "result": "Scene 'Scene' | 1 camera, 3 light, 1 mesh | active node_0 | selected node_0 | mode OBJECT\n\nShowing 5 of 5 (name | type | details | materials | modifiers):\nnode_0 | mesh | 1499718 faces | mat Material.001\nKey | light | area 300.0W\nFill | light | area 150.0W\nRim | light | area 200.0W\nRevisionCamera | camera"
+    },
+    "isError": false
+  },
+  "mesh": {
+    "meta": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Code executed successfully: [{\"name\": \"node_0\", \"vertices\": 914008, \"faces\": 1499718, \"attributes\": [\"position\", \".select_vert\", \".hide_vert\", \"StudioBarrier\", \".edge_verts\", \".select_edge\", \".hide_edge\", \"StudioFaceID\", \"StudioSourceFaceID\", \"StudioCandidate\", \"StudioPart\", \".select_poly\", \".hide_poly\", \".corner_vert\", \".corner_edge\", \"custom_normal\", \"UVMap\"]}]\n",
+        "annotations": null,
+        "meta": null
+      }
+    ],
+    "structuredContent": {
+      "result": "Code executed successfully: [{\"name\": \"node_0\", \"vertices\": 914008, \"faces\": 1499718, \"attributes\": [\"position\", \".select_vert\", \".hide_vert\", \"StudioBarrier\", \".edge_verts\", \".select_edge\", \".hide_edge\", \"StudioFaceID\", \"StudioSourceFaceID\", \"StudioCandidate\", \"StudioPart\", \".select_poly\", \".hide_poly\", \".corner_vert\", \".corner_edge\", \"custom_normal\", \"UVMap\"]}]\n"
+    },
+    "isError": false
+  },
+  "inspect": {
+    "operationId": "mcp-patch-r02-inspect",
+    "action": "inspect",
+    "before": {
+      "object": "node_0",
+      "vertices": 914008,
+      "faces": 1499718,
+      "geometrySha256": "4eebea7d689ae29168decb9d57a5764e2530ab95749a15ffc0f64f68e5991e50",
+      "faceIDsUnique": true,
+      "selectedFaceIDs": [
+        1089167
+      ],
+      "selectedCount": 1,
+      "partCounts": {
+        "-1": 1499718
+      },
+      "barrierEdgeCount": 0,
+      "uv": [
+        {
+          "name": "UVMap",
+          "sha256": "7914af18f3c3b983bc1b63fde3f0bedbfcf02c014454741be14e5bfa7e727011"
+        }
+      ],
+      "packedImages": [
+        {
+          "name": "texture_pbr_20250901",
+          "sha256": "133596fe5dd5fa4fd197052917840e237b663b7048e137f71bcf90ec24d6a93a"
+        },
+        {
+          "name": "texture_pbr_20250901_metallic-texture_pbr_20250901_roughness",
+          "sha256": "7c1de18cd45292d8e155d5ce791a946f1591bc0afd8548e380963fd06dd1572f"
+        },
+        {
+          "name": "texture_pbr_20250901_normal",
+          "sha256": "fa9def7923118ff0b00c766a2f5e97a91f8ff90d714c15f49cda11293492bb34"
+        }
+      ],
+      "materials": [
+        "Material.001"
+      ]
+    },
+    "after": {
+      "object": "node_0",
+      "vertices": 914008,
+      "faces": 1499718,
+      "geometrySha256": "4eebea7d689ae29168decb9d57a5764e2530ab95749a15ffc0f64f68e5991e50",
+      "faceIDsUnique": true,
+      "selectedFaceIDs": [
+        1089167
+      ],
+      "selectedCount": 1,
+      "partCounts": {
+        "-1": 1499718
+      },
+      "barrierEdgeCount": 0,
+      "uv": [
+        {
+          "name": "UVMap",
+          "sha256": "7914af18f3c3b983bc1b63fde3f0bedbfcf02c014454741be14e5bfa7e727011"
+        }
+      ],
+      "packedImages": [
+        {
+          "name": "texture_pbr_20250901",
+          "sha256": "133596fe5dd5fa4fd197052917840e237b663b7048e137f71bcf90ec24d6a93a"
+        },
+        {
+          "name": "texture_pbr_20250901_metallic-texture_pbr_20250901_roughness",
+          "sha256": "7c1de18cd45292d8e155d5ce791a946f1591bc0afd8548e380963fd06dd1572f"
+        },
+        {
+          "name": "texture_pbr_20250901_normal",
+          "sha256": "fa9def7923118ff0b00c766a2f5e97a91f8ff90d714c15f49cda11293492bb34"
+        }
+      ],
+      "materials": [
+        "Material.001"
+      ]
+    },
+    "detail": {}
+  },
+  "error": "ExceptionGroup('unhandled errors in a TaskGroup', [ExceptionGroup('unhandled errors in a TaskGroup', [JSONDecodeError('Expecting value: line 1 column 1 (char 0)')])])",
+  "guardExitCode": 0,
+  "status": "failed"
+}

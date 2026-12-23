@@ -1,0 +1,13 @@
+{
+  "stage": "v4-source-and-semantic-diagnostics",
+  "cpuRateHardCapPercent": 20,
+  "maxCpuTemperatureC": 78.37500762939453,
+  "maxGpuTemperatureC": 47.0,
+  "maxObservedJobCpuPercent": 21.88,
+  "maxObservedGpuUtilizationPercent": 96.0,
+  "maxObservedGpuMemoryMiB": 1388.0,
+  "sampleCount": 239,
+  "source": "all v4-* guarded run telemetry.jsonl",
+  "capturedAt": "2026-10-07T14:45:27.1106006+00:00",
+  "note": "Short sampling windows may exceed the configured 20 percent CPU hard cap slightly; other system processes are outside this job."
+}

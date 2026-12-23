@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- 安全纵深:限制资源来源。script-src 放 blob: 是必需的——采集 AudioWorklet 从
+       blob: URL 加载(见 voice/audio-io.js);'unsafe-eval' 为 Live2D/pixi 内核所必需
+       (内容全部来自本机白名单目录,无远程脚本);connect-src 只留本机回环(WS 8797
+       与 Vite dev)+ petfile:(桌宠模型文件,主进程白名单目录内)。不放行 'unsafe-inline'。 -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: petfile:; font-src 'self' data:; media-src 'self' blob: petfile:; connect-src 'self' blob: petfile: ws://127.0.0.1:* ws://localhost:* http://127.0.0.1:* http://localhost:*; worker-src 'self' blob:; object-src 'none'; base-uri 'none'" />
+  <title>AI 语音助手</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- 悬浮球 UI(由 ui/orb.js 构建,窗口尺寸随状态切换) -->
+  <div id="hud"></div>
+
+  <!-- 独立字幕气泡窗(仅 ?view=subtitle 时由 subtitle.js 使用;主球窗口里保持隐藏) -->
+  <div id="subtitle" class="subtitle hidden"></div>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

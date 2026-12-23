@@ -1,0 +1,207 @@
+{
+  "passed": true,
+  "checks": [
+    {
+      "name": "真实网格与贴图进入 WebGL",
+      "passed": true
+    },
+    {
+      "name": "六种基础情绪能力存在",
+      "passed": true
+    },
+    {
+      "name": "实际 morph 权重 neutral",
+      "passed": true
+    },
+    {
+      "name": "实际 morph 权重 happy",
+      "passed": true
+    },
+    {
+      "name": "实际 morph 权重 sad",
+      "passed": true
+    },
+    {
+      "name": "实际 morph 权重 angry",
+      "passed": true
+    },
+    {
+      "name": "实际 morph 权重 surprised",
+      "passed": true
+    },
+    {
+      "name": "实际 morph 权重 relaxed",
+      "passed": true
+    },
+    {
+      "name": "音量驱动真实 aa 嘴型",
+      "passed": true
+    },
+    {
+      "name": "睡眠闭嘴与眼皮",
+      "passed": true
+    },
+    {
+      "name": "旧音量不能使聆听角色开口",
+      "passed": true
+    },
+    {
+      "name": "取消拖拽清除状态",
+      "passed": true
+    },
+    {
+      "name": "暂停后帧数不再增长",
+      "passed": true
+    },
+    {
+      "name": "恢复后继续渲染",
+      "passed": true
+    },
+    {
+      "name": "销毁模型、画布与订阅",
+      "passed": true
+    },
+    {
+      "name": "重复挂载释放 0",
+      "passed": true
+    },
+    {
+      "name": "重复挂载释放 1",
+      "passed": true
+    },
+    {
+      "name": "重复挂载释放 2",
+      "passed": true
+    },
+    {
+      "name": "未完成加载销毁后不会复活模型",
+      "passed": true
+    }
+  ],
+  "snapshots": {
+    "neutral": {
+      "value": 0
+    },
+    "happy": {
+      "value": 0.6968383933401712
+    },
+    "sad": {
+      "value": 0.6968383933401712
+    },
+    "angry": {
+      "value": 0.6968383933401712
+    },
+    "surprised": {
+      "value": 0.6968383933401712
+    },
+    "relaxed": {
+      "value": 0.6968383933401712
+    },
+    "idle": {
+      "mouth": 0,
+      "blink": 0,
+      "head": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "listening": {
+      "mouth": 0,
+      "blink": 0,
+      "head": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "thinking": {
+      "mouth": 0,
+      "blink": 0,
+      "head": [
+        0,
+        0,
+        -0.02999550020249566,
+        0.9995500337489875
+      ]
+    },
+    "speaking": {
+      "mouth": 0.5699889967394798,
+      "blink": 0,
+      "head": [
+        0.007516492716323137,
+        0,
+        0,
+        0.9999717507696132
+      ]
+    },
+    "sleeping": {
+      "mouth": 0,
+      "blink": 0.94,
+      "head": [
+        0.059964006479444595,
+        0,
+        0,
+        0.9982005399352042
+      ]
+    }
+  },
+  "renderer": "WebGL2",
+  "errors": [],
+  "metrics": [
+    {
+      "type": "Browser",
+      "cpu": {
+        "cumulativeCPUUsage": 1.046875,
+        "percentCPUUsage": 0,
+        "idleWakeupsPerSecond": 0
+      },
+      "memory": {
+        "workingSetSize": 119844,
+        "peakWorkingSetSize": 141164,
+        "privateBytes": 92804
+      }
+    },
+    {
+      "type": "GPU",
+      "cpu": {
+        "cumulativeCPUUsage": 2.15625,
+        "percentCPUUsage": 0,
+        "idleWakeupsPerSecond": 0
+      },
+      "memory": {
+        "workingSetSize": 682904,
+        "peakWorkingSetSize": 684976,
+        "privateBytes": 660436
+      }
+    },
+    {
+      "type": "Utility",
+      "cpu": {
+        "cumulativeCPUUsage": 0.140625,
+        "percentCPUUsage": 0,
+        "idleWakeupsPerSecond": 0
+      },
+      "memory": {
+        "workingSetSize": 47660,
+        "peakWorkingSetSize": 48668,
+        "privateBytes": 14524
+      }
+    },
+    {
+      "type": "Tab",
+      "cpu": {
+        "cumulativeCPUUsage": 3,
+        "percentCPUUsage": 0,
+        "idleWakeupsPerSecond": 0
+      },
+      "memory": {
+        "workingSetSize": 224140,
+        "peakWorkingSetSize": 304352,
+        "privateBytes": 172256
+      }
+    }
+  ]
+}

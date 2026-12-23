@@ -1,0 +1,38 @@
+# electron-builder 打包配置(Windows)
+appId: com.local.ai-desktop-companion
+productName: AI 桌面伴侣
+copyright: MIT
+
+directories:
+  output: release
+  buildResources: build
+
+files:
+  - dist/**
+  - src/main/**
+  - src/preload/**
+  - config.example.json
+  - package.json
+
+extraResources:
+  - { from: assets/icon.ico, to: icon.ico }
+  # 托盘用:打包后 tray.cjs 从 resources/assets/ 回退读取(tray-icon 为桌面助手图案)
+  - { from: assets/tray-icon.png, to: assets/tray-icon.png }
+  - { from: assets/icon.png, to: assets/icon.png }
+
+asar: true
+
+# 图标全局统一为根目录「桌面助手.ico」(含 256x256,exe/安装器/卸载器/快捷方式共用)
+win:
+  icon: 桌面助手.ico
+  target:
+    - target: nsis
+      arch: [x64]
+
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  shortcutName: AI 桌面伴侣
+  installerIcon: 桌面助手.ico
+  uninstallerIcon: 桌面助手.ico

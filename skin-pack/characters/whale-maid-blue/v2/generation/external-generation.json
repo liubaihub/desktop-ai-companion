@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "id": "whale-maid-blue",
+  "version": "v2",
+  "recordedOn": "2026-10-06",
+  "timezone": "Asia/Shanghai",
+  "status": "imported-structure-inspected",
+  "origin": "external-web-tool",
+  "provider": null,
+  "providerNote": "截图页面标题为图/文生3D；服务商和任务ID尚未确认，不推断为本地开源仓库部署",
+  "toolVersionLabel": "3D生成-V3.1",
+  "taskId": null,
+  "views": [
+    "front",
+    "left",
+    "right",
+    "back"
+  ],
+  "viewSourceFiles": [],
+  "providerInputMapping": null,
+  "userReport": "用户表示已通过正/左/右/背四张独立视图生成一版模型",
+  "screenshotStatistics": {
+    "topology": "triangles",
+    "triangleCount": 1499718,
+    "vertexCount": 914008,
+    "source": "screenshot, not parsed from a model file"
+  },
+  "downloadFormat": "glb",
+  "expectedOutput": "generation/鲸鱼娘.glb",
+  "outputs": [
+    {
+      "file": "generation/鲸鱼娘.glb",
+      "sha256": "5ed21dad23b72c02bcec12850a4bc6b10abfe7df50017b05ecfbe2528e403405",
+      "bytes": 83856816
+    }
+  ],
+  "fileInspected": true,
+  "visualAcceptance": "pending",
+  "evidence": [
+    {
+      "file": "references/external-model-preview.png",
+      "sha256": "cbfbf178308c97de4788b0756c02548bf6cf39b7b1bb6e66e80b1499386dc59c",
+      "kind": "user-supplied-screenshot"
+    },
+    {
+      "file": "references/external-four-view-upload.png",
+      "sha256": "6e5c59da6f16232fa41b75db0d457f8a0c998bb6ca085b5fe43b9dad115c51a6",
+      "kind": "user-supplied-screenshot"
+    }
+  ],
+  "note": "用户GLB已回填并完成部分结构/贴图解码检查；没有完成模型渲染、可动制作或导出验收。保留用户文件名与原件，等待确认可动计划。",
+  "inspectionReport": "reports/glb-analysis-2026-10-06/structure.json",
+  "actualStatistics": {
+    "meshCount": 1,
+    "triangleCount": 1499718,
+    "vertexCount": 914008,
+    "skinCount": 0,
+    "animationCount": 0,
+    "morphTargetCount": 0,
+    "embeddedTextureCount": 3
+  }
+}

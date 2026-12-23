@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "单角色图片制作任务",
+  "type": "object",
+  "required": ["schemaVersion", "id", "version", "stage", "characterSnapshot", "jobs"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "id": { "type": "string" },
+    "version": { "type": "string" },
+    "stage": { "enum": ["specified", "images-ready", "mesh-ready", "rig-ready", "export-verified"] },
+    "characterSnapshot": { "type": "object" },
+    "jobs": { "type": "array", "items": { "type": "object", "required": ["id", "status", "prompt", "outputs"], "properties": { "id": { "type": "string" }, "status": { "enum": ["planned", "running", "succeeded", "failed"] }, "prompt": { "type": "string" }, "outputs": { "type": "array", "items": { "type": "string" } }, "provider": { "type": ["string", "null"] }, "taskId": { "type": ["string", "null"] } } } }
+  }
+}

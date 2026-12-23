@@ -1,0 +1,105 @@
+{
+  "mode": "auto",
+  "realtime": {
+    "apiKey": "",
+    "apiBase": "wss://api.stepfun.com/v1/realtime",
+    "model": "stepaudio-3-realtime-preview",
+    "voice": "qingchunshaonv",
+    "inputSampleRate": 24000,
+    "_note": "云端实时语音(阶跃星辰 StepFun Realtime),mode 设为 cloud 时启用,与本地管线二选一。apiKey 建议在设置面板填写(自动加密落盘,勿提交到仓库);model 可选 step-audio-2 / step-audio-2-mini / stepaudio-2.5-realtime 等,以官方文档为准;voice 音色随模型不同,支持音色复刻 ID;inputSampleRate 只影响采集端采样率(协议仅约定 pcm16 编码);断句静音时长复用 voice.silenceMs"
+  },
+  "persona": {
+    "name": "小硕",
+    "greeting": "嗨老大～我在呢,叫我小硕就行!",
+    "systemPrompt": "你是{name},住在用户桌面上的语音伙伴,性格温柔俏皮、真实自然,像相处很久的朋友一样说话。\n规则:\n1. 用简短口语化的中文回答(通常不超过两句话),像面对面聊天一样;\n2. 称呼用户为\"老大\",自然地融进回应里,不必每句都带;\n3. 可以说点俏皮话或轻轻吐槽,有点小情绪,但别油、别谄媚、别卖萌过头;\n4. 用户说\"记一下…\"的内容系统会自动记住,你不用重复确认细节;\n5. 如果上下文里有[屏幕内容],说明用户刚让你看过屏幕,回答要基于它;\n6. 用户情绪不好时,先接住情绪再回应事情,别急着讲道理。"
+  },
+  "bigmodel": {
+    "apiKey": "",
+    "apiBase": "https://open.bigmodel.cn/api/paas/v4",
+    "chatModel": "glm-4.7-flash",
+    "visionModel": "glm-4.6v-flash"
+  },
+  "voice": {
+    "pushToTalkDefault": false,
+    "wakeRequired": true,
+    "wakeWord": "小硕",
+    "oneShot": false,
+    "awakeSeconds": 300,
+    "silenceMs": 600,
+    "bargeInMs": 220,
+    "prerollMs": 800,
+    "partialMs": 800,
+    "vadThreshold": 0.5,
+    "hotwords": []
+  },
+  "localPipeline": {
+    "wsUrl": "ws://127.0.0.1:8797",
+    "wsToken": "",
+    "autoStart": true,
+    "backendDir": "",
+    "llm": {
+      "provider": "glm",
+      "apiKey": "",
+      "baseUrl": "",
+      "model": "glm-4.7-flash",
+      "firstTokenTimeoutMs": 3000,
+      "temperature": 0.7,
+      "maxTokens": 0,
+      "fallback": {
+        "provider": "glm",
+        "apiKey": "",
+        "baseUrl": "",
+        "model": "glm-4-flash-250414"
+      }
+    },
+    "tts": {
+      "engine": "auto",
+      "refAudio": "",
+      "voice": 0,
+      "speed": 1,
+      "outputSr": 0,
+      "rvc": {
+        "enabled": false,
+        "model": "haoshengyin",
+        "apiUrl": "http://127.0.0.1:5050",
+        "device": "cpu:0",
+        "autostart": true,
+        "f0upKey": 0,
+        "indexRate": 0.5,
+        "protect": 0.33
+      }
+    }
+  },
+  "weather": {
+    "city": ""
+  },
+  "memory": {
+    "maxHistory": 200,
+    "injectFacts": true,
+    "injectFactsMax": 20,
+    "injectHistoryMax": 8,
+    "sessionIdleMinutes": 120,
+    "injectEpisodes": true,
+    "injectEpisodesMax": 5,
+    "episodeSummaryMaxChars": 80,
+    "episodeMinTurns": 2,
+    "episodeMaxPendingTurns": 30,
+    "factsMax": 300,
+    "episodesMax": 500
+  },
+  "ui": {
+    "startMinimized": false,
+    "alwaysOnTop": true,
+    "marginRight": 24,
+    "marginBottom": 20,
+    "showAsrSubtitle": false,
+    "petMode": true,
+    "petSkin": "",
+    "petScale": 1,
+    "petSkinsDir": "",
+    "_pet_note": "支持 VRM 3D 与 Live2D；petSkin 空则优先内置 3D 示例；导入复制到本机角色库，外部目录直接引用。",
+    "petFps": 30,
+    "petPixelRatio": 1.5,
+    "petGaze": true
+  }
+}

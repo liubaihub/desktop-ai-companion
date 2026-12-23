@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "new-character",
+  "version": "v1",
+  "name": "待命名角色",
+  "description": "请填写角色的完整描述，包括外观、比例、发型、服装和配件。",
+  "style": "二次元三维角色，保持设定图一致，材质和灯光待确认",
+  "specStatus": "draft",
+  "features": {
+    "proportions": "待填写",
+    "hair": "待填写",
+    "eyes": "待填写",
+    "outfit": "待填写正面与背面结构",
+    "shoes": "待填写",
+    "accessories": [],
+    "assumptions": []
+  },
+  "palette": ["#FFFFFF"],
+  "details": [{ "id": "main-detail", "label": "主要细节", "description": "请替换为本角色真实需要展示的部件" }],
+  "exclusions": [],
+  "output": { "format": "glb", "sheetTargetSize": [3072, 2048], "embeddedTextures": true }
+}

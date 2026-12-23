@@ -1,0 +1,74 @@
+{
+  "blender": "4.5.14 LTS",
+  "originalObjects": [
+    {
+      "name": "node_0",
+      "matrixWorld": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          -1.3435885648505064e-07,
+          -1.0000001192092896,
+          0.0
+        ],
+        [
+          0.0,
+          1.0000001192092896,
+          -1.3435885648505064e-07,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "vertices": 914008,
+      "polygons": 1499718
+    }
+  ],
+  "normalization": {
+    "sourceMin": [
+      -0.2579919993877411,
+      -0.27090907096862793,
+      -1.1008290279335142e-08
+    ],
+    "sourceMax": [
+      0.2850860059261322,
+      0.30917999148368835,
+      1.1606401205062866
+    ],
+    "scale": 1.3354699341451584,
+    "translationBeforeScale": [
+      -0.013547003269195557,
+      -0.019135460257530212,
+      1.1008290279335142e-08
+    ],
+    "heightMeters": 1.55,
+    "heightNote": "display normalization, not inferred physical height"
+  },
+  "status": "baseline-rendered-not-yet-visually-reviewed",
+  "frontDirection": "pending visual review",
+  "evidence": [
+    "back-candidate.png",
+    "face-back-candidate.png",
+    "face-front-candidate.png",
+    "front-candidate.png",
+    "left-candidate.png",
+    "right-candidate.png",
+    "turn-000.png",
+    "turn-045.png",
+    "turn-090.png",
+    "turn-135.png",
+    "turn-180.png",
+    "turn-225.png",
+    "turn-270.png",
+    "turn-315.png"
+  ]
+}

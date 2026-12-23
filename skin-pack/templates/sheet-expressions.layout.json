@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "kind": "expressions",
+  "targetSize": [
+    3072,
+    2048
+  ],
+  "sharedViews": [
+    "assets/views/front.png",
+    "assets/views/left.png",
+    "assets/views/right.png",
+    "assets/views/back.png"
+  ],
+  "expressionIds": [
+    "happy",
+    "sad",
+    "angry",
+    "surprised",
+    "afraid",
+    "confused",
+    "shy",
+    "proud"
+  ],
+  "paletteSource": "character.json#palette",
+  "finalOutput": "sheets/expressions.png",
+  "previewOutput": "sheets/expressions.preview.html",
+  "note": "版式规范；预览脚本输出 HTML，最终 PNG 需通过所选排版/出图工具输出"
+}

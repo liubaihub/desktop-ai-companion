@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "whale-maid-blue",
+  "version": "v3",
+  "authorizedOn": "2026-10-07",
+  "timezone": "Asia/Shanghai",
+  "authorization": "User requested execution of docs/鲸鱼娘可动皮肤实施计划-待确认.md; both batches and final verification included.",
+  "status": "stopped-by-user-quality-failed",
+  "input": {
+    "file": "generation/model-draft.glb",
+    "origin": "../v2/generation/鲸鱼娘.glb",
+    "sha256": "5ed21dad23b72c02bcec12850a4bc6b10abfe7df50017b05ecfbe2528e403405",
+    "bytes": 83856816,
+    "originalFourViewFiles": "not supplied; model renders will be labeled as model-derived references"
+  },
+  "stages": {
+    "environmentAndBaseline": "files-created-appearance-review-incomplete",
+    "runtimeMeshAndFace": "candidate-quality-rejected",
+    "rigAndWeights": "candidate-deformation-rejected",
+    "basicMotion": "candidate-deformation-rejected",
+    "fullMotionAndExpressions": "not-accepted",
+    "exportReloadAndPackage": "not-executed"
+  },
+  "applicationIntegration": "deferred",
+  "onlineGeneration": "not requested; existing static draft used",
+  "notes": "User stopped original route on 2026-10-07 due to severe misalignment/blur and reported CPU saturation/high temperature. All Blender processes finished; no accepted final package. Preserve candidates as failure evidence. Revised plan saved in docs/鲸鱼娘可动皮肤修订方案-待确认.md; further model operations await confirmation.",
+  "failureReport": "reports/quality-failure-2026-10-07.md"
+}

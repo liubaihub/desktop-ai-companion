@@ -1,0 +1,29 @@
+{
+  "name": "ai-desktop-companion",
+  "productName": "AI 桌面伴侣",
+  "version": "0.11.1",
+  "description": "AI 桌面伴侣 —— 3D 角色互动、语音对话与电脑控制",
+  "main": "src/main/main.cjs",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "vite build",
+    "test": "node --test --experimental-test-isolation=none \"tests/*.test.mjs\"",
+    "test:py": "backend\\.venv\\Scripts\\python.exe -m unittest discover -s backend/tests -t backend -v",
+    "start": "electron .",
+    "pack": "npm run build && node scripts/pack.mjs",
+    "test:3d": "node scripts/verify-3d.mjs",
+    "test:package": "node scripts/verify-package.mjs"
+  },
+  "dependencies": {
+    "@pixiv/three-vrm": "3.5.5",
+    "three": "0.186.1",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8",
+    "vite": "^6.0.3"
+  }
+}

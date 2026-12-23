@@ -1,0 +1,21 @@
+{
+  "status": "independent-comparison",
+  "unmodifiedFaces": 1499714,
+  "originalVerticesIdentical": true,
+  "persistentIDsIdentical": true,
+  "trianglesIdentical": true,
+  "uvIdentical": true,
+  "partsIdentical": true,
+  "sourceIDsIdentical": true,
+  "maxCornerNormalError": 1.952052116394043e-05,
+  "encodedNormalsIdentical": true,
+  "changedNormalsWithinCutVertexFan": true,
+  "maxNormalErrorOutsideCutVertexFan": 0.0,
+  "changedNormalFaces": [
+    1089138,
+    1089152,
+    1089179
+  ],
+  "normalPolicy": "Exact stored INT16_2D values; decoded variation only within cut vertex fan, <=3e-5; outside fan <=1e-6",
+  "passed": true
+}

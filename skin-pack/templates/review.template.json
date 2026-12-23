@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "referenceConsistency": {
+    "status": "pending",
+    "reviewer": null,
+    "reviewedAt": null,
+    "evidence": [],
+    "notes": "两类图共用正/左/右/背四视图；检查方向映射、同一姿态和原始描述的外观与结构"
+  },
+  "modelAppearance": {
+    "status": "pending",
+    "reviewer": null,
+    "reviewedAt": null,
+    "evidence": [],
+    "notes": "模型正/左/右/背、360度及关键配件检查"
+  },
+  "deformation": {
+    "status": "pending",
+    "reviewer": null,
+    "reviewedAt": null,
+    "evidence": [],
+    "notes": "骨骼、六组动作、八种表情、眨眼、嘴型逐项检查"
+  },
+  "exportReload": {
+    "status": "pending",
+    "reviewer": null,
+    "reviewedAt": null,
+    "evidence": [],
+    "notes": "独立查看器回读导出 GLB；记录动作、材质及形变结果"
+  }
+}

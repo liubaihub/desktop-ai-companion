@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "referenceConsistency": {
+    "status": "pending",
+    "reviewer": null,
+    "reviewedAt": null,
+    "evidence": [],
+    "notes": "两类图共用正/左/右/背四视图；检查方向映射、同一姿态和原始描述的外观与结构"
+  },
+  "modelAppearance": {
+    "status": "rejected",
+    "reviewer": null,
+    "reviewedAt": null,
+    "evidence": [],
+    "notes": "2026-10-07 用户指出严重错位与模糊；候选外观不通过，详见 reports/quality-failure-2026-10-07.md。"
+  },
+  "deformation": {
+    "status": "rejected",
+    "reviewer": null,
+    "reviewedAt": null,
+    "evidence": [],
+    "notes": "wave/thinking 的手掌、袖口发生严重条带拉伸；禁止导出验收与打包。用户已要求停止原路线。"
+  },
+  "exportReload": {
+    "status": "pending",
+    "reviewer": null,
+    "reviewedAt": null,
+    "evidence": [],
+    "notes": "独立查看器回读导出 GLB；记录动作、材质及形变结果"
+  }
+}

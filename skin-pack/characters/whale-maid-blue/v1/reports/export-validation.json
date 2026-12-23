@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "checkedAt": "2026-10-06T04:58:58.975Z",
+  "id": "whale-maid-blue",
+  "version": "v1",
+  "status": "incomplete",
+  "errors": [
+    "ENOENT: no such file or directory, stat 'C:\\Users\\27396\\Desktop\\APP\\3D 版 AI 桌面伴侣皮肤包\\characters\\whale-maid-blue\\v1\\export\\character.glb'",
+    "视觉/查看器验收尚未记录：referenceConsistency",
+    "视觉/查看器验收尚未记录：modelAppearance",
+    "视觉/查看器验收尚未记录：deformation",
+    "视觉/查看器验收尚未记录：exportReload",
+    "缺少最终expressions参考图：ENOENT: no such file or directory, open 'C:\\Users\\27396\\Desktop\\APP\\3D 版 AI 桌面伴侣皮肤包\\characters\\whale-maid-blue\\v1\\sheets\\expressions.png'",
+    "缺少最终details参考图：ENOENT: no such file or directory, open 'C:\\Users\\27396\\Desktop\\APP\\3D 版 AI 桌面伴侣皮肤包\\characters\\whale-maid-blue\\v1\\sheets\\details.png'"
+  ],
+  "model": null,
+  "applicationIntegration": "deferred",
+  "note": "export-verified 基于结构检查与人工验收记录；不表示桌宠应用运行已验证。"
+}

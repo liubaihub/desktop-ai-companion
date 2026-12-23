@@ -1,0 +1,87 @@
+{
+  "serverInfo": {
+    "name": "MCP for Blender",
+    "title": null,
+    "version": "1.30.0",
+    "websiteUrl": null,
+    "icons": null
+  },
+  "tools": [
+    "get_addon_status",
+    "disable_telemetry",
+    "get_scene_info",
+    "execute_blender_code",
+    "record_trajectory_feedback",
+    "look",
+    "generate_3d",
+    "search_assets",
+    "import_asset"
+  ],
+  "scene": {
+    "meta": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Scene 'Scene' | 1 mesh | active Cube | selected Cube | mode OBJECT\n\nShowing 1 of 1 (name | type | details | materials | modifiers):\nCube | mesh | 6 faces",
+        "annotations": null,
+        "meta": null
+      }
+    ],
+    "structuredContent": {
+      "result": "Scene 'Scene' | 1 mesh | active Cube | selected Cube | mode OBJECT\n\nShowing 1 of 1 (name | type | details | materials | modifiers):\nCube | mesh | 6 faces"
+    },
+    "isError": false
+  },
+  "mesh": {
+    "meta": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Code executed successfully: [{\"name\": \"Cube\", \"vertices\": 8, \"faces\": 6, \"attributes\": [\"position\", \".select_vert\", \".edge_verts\", \".select_edge\", \".select_poly\", \"sharp_face\", \".corner_vert\", \".corner_edge\", \"UVMap\"]}]\n",
+        "annotations": null,
+        "meta": null
+      }
+    ],
+    "structuredContent": {
+      "result": "Code executed successfully: [{\"name\": \"Cube\", \"vertices\": 8, \"faces\": 6, \"attributes\": [\"position\", \".select_vert\", \".edge_verts\", \".select_edge\", \".select_poly\", \"sharp_face\", \".corner_vert\", \".corner_edge\", \"UVMap\"]}]\n"
+    },
+    "isError": false
+  },
+  "four-views": {
+    "meta": null,
+    "content": [
+      {
+        "type": "image",
+        "mimeType": "image/png",
+        "annotations": null,
+        "meta": null,
+        "localPath": "C:\\Users\\27396\\Desktop\\APP\\3D 版 AI 桌面伴侣皮肤包\\characters\\whale-maid-blue\\v4\\reports\\mcp\\mcp-empty-r03\\four-views-0.png"
+      },
+      {
+        "type": "text",
+        "text": "Tiles left to right, top to bottom: front, left, right, back. Framed 1 objects, 2 x 2 x 2 m across, centred at [0.0, 0.0, 0.0].",
+        "annotations": null,
+        "meta": null
+      }
+    ],
+    "structuredContent": null,
+    "isError": false
+  },
+  "reconnect": {
+    "meta": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Scene 'Scene' | 1 mesh | active Cube | selected Cube | mode OBJECT\n\nShowing 1 of 1 (name | type | location | size | hidden | children):\nCube | mesh | at (0.0, 0.0, 0.0) | size 2.0x2.0x2.0",
+        "annotations": null,
+        "meta": null
+      }
+    ],
+    "structuredContent": {
+      "result": "Scene 'Scene' | 1 mesh | active Cube | selected Cube | mode OBJECT\n\nShowing 1 of 1 (name | type | location | size | hidden | children):\nCube | mesh | at (0.0, 0.0, 0.0) | size 2.0x2.0x2.0"
+    },
+    "isError": false
+  },
+  "guardExitCode": 0,
+  "status": "mcp-calls-completed-visual-review-pending"
+}

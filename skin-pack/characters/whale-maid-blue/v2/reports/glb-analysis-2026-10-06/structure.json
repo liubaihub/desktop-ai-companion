@@ -1,0 +1,151 @@
+{
+  "file": "generation/鲸鱼娘.glb",
+  "sha256": "5ed21dad23b72c02bcec12850a4bc6b10abfe7df50017b05ecfbe2528e403405",
+  "bytes": 83856816,
+  "sizeMiB": 79.97,
+  "generator": "Khronos glTF Blender I/O v4.0.43",
+  "meshes": [
+    {
+      "name": "node_0",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": {
+              "count": 914008,
+              "type": "VEC3",
+              "componentType": 5126
+            },
+            "NORMAL": {
+              "count": 914008,
+              "type": "VEC3",
+              "componentType": 5126
+            },
+            "TEXCOORD_0": {
+              "count": 914008,
+              "type": "VEC2",
+              "componentType": 5126
+            }
+          },
+          "material": 0,
+          "mode": 4,
+          "indexCount": 4499154,
+          "triangleCount": 1499718,
+          "bounds": {
+            "min": [
+              -0.2579919993877411,
+              -0.30917999148368835,
+              -1.160640001296997
+            ],
+            "max": [
+              0.2850860059261322,
+              0.27090901136398315,
+              0
+            ]
+          },
+          "morphTargetCount": 0
+        }
+      ],
+      "extras": null
+    }
+  ],
+  "nodes": [
+    {
+      "mesh": 0,
+      "name": "node_0",
+      "rotation": [
+        0.7071068286895752,
+        0,
+        0,
+        0.7071068286895752
+      ]
+    }
+  ],
+  "materials": [
+    {
+      "doubleSided": true,
+      "extensions": {
+        "KHR_materials_specular": {
+          "specularColorFactor": [
+            2.0,
+            2.0,
+            2.0
+          ]
+        }
+      },
+      "name": "Material.001",
+      "normalTexture": {
+        "index": 0
+      },
+      "pbrMetallicRoughness": {
+        "baseColorTexture": {
+          "index": 1
+        },
+        "metallicRoughnessTexture": {
+          "index": 2
+        }
+      }
+    }
+  ],
+  "textures": [
+    {
+      "sampler": 0,
+      "source": 0
+    },
+    {
+      "sampler": 0,
+      "source": 1
+    },
+    {
+      "sampler": 0,
+      "source": 2
+    }
+  ],
+  "images": [
+    {
+      "index": 0,
+      "name": "texture_pbr_20250901_normal",
+      "mimeType": "image/png",
+      "uri": null,
+      "bufferView": 4,
+      "dimensions": [
+        4096,
+        4096
+      ],
+      "format": "PNG",
+      "extractedFile": "reports/glb-analysis-2026-10-06/embedded-image-0.png"
+    },
+    {
+      "index": 1,
+      "name": "texture_pbr_20250901",
+      "mimeType": "image/png",
+      "uri": null,
+      "bufferView": 5,
+      "dimensions": [
+        4096,
+        4096
+      ],
+      "format": "PNG",
+      "extractedFile": "reports/glb-analysis-2026-10-06/embedded-image-1.png"
+    },
+    {
+      "index": 2,
+      "name": "texture_pbr_20250901_metallic-texture_pbr_20250901_roughness",
+      "mimeType": "image/png",
+      "uri": null,
+      "bufferView": 6,
+      "dimensions": [
+        4096,
+        4096
+      ],
+      "format": "PNG",
+      "extractedFile": "reports/glb-analysis-2026-10-06/embedded-image-2.png"
+    }
+  ],
+  "skinCount": 0,
+  "animationNames": [],
+  "extensionsUsed": [
+    "KHR_materials_specular"
+  ],
+  "extensionsRequired": [],
+  "inspectionBoundary": "Read-only JSON/resource inspection; no rendering, deformation or semantic facial topology acceptance."
+}

@@ -1,0 +1,42 @@
+{
+  "status": "device-evidence-failed",
+  "view": "minus-y",
+  "directionSemantics": "axis-candidate-pending-visual-check",
+  "devices": [
+    {
+      "name": "NVIDIA GeForce RTX 4050 Laptop GPU",
+      "type": "CUDA",
+      "use": false
+    },
+    {
+      "name": "AMD Ryzen 7 8845H w/ Radeon 780M Graphics",
+      "type": "CPU",
+      "use": false
+    },
+    {
+      "name": "NVIDIA GeForce RTX 4050 Laptop GPU",
+      "type": "OPTIX",
+      "use": true
+    }
+  ],
+  "pid": 4032,
+  "samples": 48,
+  "denoising": false,
+  "camera": {
+    "position": [
+      0.0,
+      -4.0,
+      0.7799999713897705
+    ],
+    "target": [
+      0,
+      0,
+      0.78
+    ],
+    "orthoScale": 1.78
+  },
+  "source": "C:\\Users\\27396\\Desktop\\APP\\3D 版 AI 桌面伴侣皮肤包\\characters\\whale-maid-blue\\v4\\source\\character-high.blend",
+  "renderSeconds": 3.48,
+  "matchingNvidiaComputeProcessLines": [],
+  "imageBytes": 1356552
+}

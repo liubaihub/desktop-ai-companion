@@ -1,0 +1,98 @@
+{
+  "success": true,
+  "width": 999,
+  "height": 540,
+  "filepath": "C:\\Users\\27396\\Desktop\\APP\\3D \u7248 AI \u684c\u9762\u4f34\u4fa3\u76ae\u80a4\u5305\\characters\\whale-maid-blue\\v4\\reports\\face-workbench\\mcp\\9cfe991f2716451699aa4315a8dfcb6a.png",
+  "method": "offscreen",
+  "file": "C:\\Users\\27396\\Desktop\\APP\\3D \u7248 AI \u684c\u9762\u4f34\u4fa3\u76ae\u80a4\u5305\\characters\\whale-maid-blue\\v4\\source\\mcp-patch-r06-before.blend",
+  "scene": "Scene",
+  "scene_count": 1,
+  "view": {
+    "file": "C:\\Users\\27396\\Desktop\\APP\\3D \u7248 AI \u684c\u9762\u4f34\u4fa3\u76ae\u80a4\u5305\\characters\\whale-maid-blue\\v4\\source\\mcp-patch-r06-before.blend",
+    "scene": "Scene",
+    "view_matrix": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        -0.20900000631809235
+      ],
+      [
+        0.0,
+        3.422854177870249e-08,
+        1.0,
+        -0.765999972820282
+      ],
+      [
+        0.0,
+        -1.0,
+        3.422854177870249e-08,
+        -0.09900002926588058
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "window_matrix": [
+      [
+        9.259259223937988,
+        0.0,
+        0.0,
+        -0.0
+      ],
+      [
+        0.0,
+        17.124765396118164,
+        0.0,
+        -0.0
+      ],
+      [
+        0.0,
+        0.0,
+        -0.0020000000949949026,
+        -0.0
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "width": 999,
+    "height": 540
+  },
+  "captureId": "9cfe991f2716451699aa4315a8dfcb6a",
+  "revision": "4eebea7d689ae29168decb9d57a5764e2530ab95749a15ffc0f64f68e5991e50",
+  "identity": "89d1f856a82a4aa2428c9375fdf6442c761d9c9175b209cdcdde4d3634b60e73",
+  "object": "node_0",
+  "objectMatrix": [
+    [
+      1.3354699611663818,
+      0.0,
+      0.0,
+      -0.018091615289449692
+    ],
+    [
+      0.0,
+      -6.297191248449963e-07,
+      -1.3354700803756714,
+      -0.025554772466421127
+    ],
+    [
+      0.0,
+      1.3354700803756714,
+      -6.297191248449963e-07,
+      4.860980595822184e-08
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ]
+}

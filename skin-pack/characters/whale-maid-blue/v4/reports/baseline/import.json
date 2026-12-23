@@ -1,0 +1,141 @@
+{
+  "status": "imported-source-preserved-visual-review-pending",
+  "blender": "4.5.14 LTS",
+  "meshObjects": [
+    {
+      "name": "node_0",
+      "vertices": 914008,
+      "polygons": 1499718,
+      "uvLayers": [
+        "UVMap"
+      ]
+    }
+  ],
+  "normalization": {
+    "sourceMin": [
+      -0.2579919993877411,
+      -0.2709091901779175,
+      -3.6399026015487834e-08
+    ],
+    "sourceMax": [
+      0.2850860059261322,
+      0.30918002128601074,
+      1.1606401205062866
+    ],
+    "scale": 1.3354699049297605,
+    "displayHeightMeters": 1.55
+  },
+  "images": [
+    {
+      "name": "texture_pbr_20250901",
+      "size": [
+        4096,
+        4096
+      ],
+      "packed": true
+    },
+    {
+      "name": "texture_pbr_20250901_metallic-texture_pbr_20250901_roughness",
+      "size": [
+        4096,
+        4096
+      ],
+      "packed": true
+    },
+    {
+      "name": "texture_pbr_20250901_normal",
+      "size": [
+        4096,
+        4096
+      ],
+      "packed": true
+    }
+  ],
+  "materials": [
+    {
+      "name": "Material.001",
+      "nodes": [
+        {
+          "name": "Principled BSDF",
+          "type": "ShaderNodeBsdfPrincipled",
+          "image": null
+        },
+        {
+          "name": "Material Output",
+          "type": "ShaderNodeOutputMaterial",
+          "image": null
+        },
+        {
+          "name": "Image Texture",
+          "type": "ShaderNodeTexImage",
+          "image": "texture_pbr_20250901"
+        },
+        {
+          "name": "Separate Color",
+          "type": "ShaderNodeSeparateColor",
+          "image": null
+        },
+        {
+          "name": "Image Texture.001",
+          "type": "ShaderNodeTexImage",
+          "image": "texture_pbr_20250901_metallic-texture_pbr_20250901_roughness"
+        },
+        {
+          "name": "Normal Map",
+          "type": "ShaderNodeNormalMap",
+          "image": null
+        },
+        {
+          "name": "Image Texture.002",
+          "type": "ShaderNodeTexImage",
+          "image": "texture_pbr_20250901_normal"
+        }
+      ],
+      "links": [
+        {
+          "fromNode": "Principled BSDF",
+          "fromSocket": "BSDF",
+          "toNode": "Material Output",
+          "toSocket": "Surface"
+        },
+        {
+          "fromNode": "Image Texture",
+          "fromSocket": "Color",
+          "toNode": "Principled BSDF",
+          "toSocket": "Base Color"
+        },
+        {
+          "fromNode": "Separate Color",
+          "fromSocket": "Blue",
+          "toNode": "Principled BSDF",
+          "toSocket": "Metallic"
+        },
+        {
+          "fromNode": "Separate Color",
+          "fromSocket": "Green",
+          "toNode": "Principled BSDF",
+          "toSocket": "Roughness"
+        },
+        {
+          "fromNode": "Image Texture.001",
+          "fromSocket": "Color",
+          "toNode": "Separate Color",
+          "toSocket": "Color"
+        },
+        {
+          "fromNode": "Normal Map",
+          "fromSocket": "Normal",
+          "toNode": "Principled BSDF",
+          "toSocket": "Normal"
+        },
+        {
+          "fromNode": "Image Texture.002",
+          "fromSocket": "Color",
+          "toNode": "Normal Map",
+          "toSocket": "Color"
+        }
+      ]
+    }
+  ],
+  "materialsUnchanged": true
+}

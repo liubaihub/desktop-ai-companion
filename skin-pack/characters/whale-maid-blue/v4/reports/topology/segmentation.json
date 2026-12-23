@@ -1,0 +1,50 @@
+{
+  "status": "visually-rejected-part-boundaries-cross-hair-and-skirt",
+  "method": "multi-source surface geodesic Voronoi",
+  "sourceModified": false,
+  "rigWeightsCreated": false,
+  "groups": [
+    {
+      "id": 0,
+      "name": "head-hair",
+      "vertices": 233335
+    },
+    {
+      "id": 1,
+      "name": "torso",
+      "vertices": 79959
+    },
+    {
+      "id": 2,
+      "name": "arm-left",
+      "vertices": 154207
+    },
+    {
+      "id": 3,
+      "name": "arm-right",
+      "vertices": 179725
+    },
+    {
+      "id": 4,
+      "name": "skirt-bow",
+      "vertices": 192901
+    },
+    {
+      "id": 5,
+      "name": "tail",
+      "vertices": 31173
+    },
+    {
+      "id": 6,
+      "name": "leg-left",
+      "vertices": 21724
+    },
+    {
+      "id": 7,
+      "name": "leg-right",
+      "vertices": 20984
+    }
+  ],
+  "boundaryTriangles": 11545,
+  "limitations": "Nearest-path boundaries are candidates only; clothing/hair contacts and attachment points must be reviewed and corrected before topology or weights."
+}

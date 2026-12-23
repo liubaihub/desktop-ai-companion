@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "unit": "meter",
+  "up": "+Y",
+  "front": "+Z",
+  "requiredAnimations": ["idle", "wave", "listening", "thinking", "speaking", "sleeping"],
+  "requiredMorphSemantics": ["blinkLeft", "blinkRight", "mouthOpen", "happy", "sad", "angry", "surprised", "afraid", "confused", "shy", "proud"],
+  "mappingExample": { "happy": { "mesh": "Head", "target": "Happy" } },
+  "boneStrategy": "统一人形骨架；发、裙、尾、翅膀按角色新增控制骨",
+  "runtime": "GLB 内嵌贴图，动画和形变目标必须实际存在",
+  "limitations": ["八表情须在同一脸部拓扑上制作", "自动人形绑定不等于表情与特殊配件绑定完成", "骨骼实际命名在模型完成后记录"]
+}

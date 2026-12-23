@@ -1,0 +1,91 @@
+{
+  "schemaVersion": 1,
+  "id": "whale-maid-blue",
+  "version": "v2",
+  "name": "蓝发鲸尾女仆（参考图样板）",
+  "description": "依据原有两张设定表制作蓝色渐变长卷发、蓝眼睛、白女仆头饰与蓝蝴蝶结、深蓝长裙、白荷叶边围裙及鲸鱼图案、金色裙摆装饰、白袜、深蓝鞋、后腰白色大蝴蝶结和蓝色鲸尾。建模采用正/左/右/背四张独立视图。用户已在外部工具生成一版初稿；真实四图和 GLB 待回填，尚未通过本工程验收。",
+  "style": "二次元角色，柔和卡通材质，忠于原参考设定；三维灯光与材质待实际验证",
+  "specStatus": "external-draft-reported",
+  "features": {
+    "proportions": "依据已确认主设计保持四个视角一致比例、尺度和中性姿态；不推断具体身高或年龄",
+    "hair": "深蓝到浅蓝渐变长卷发",
+    "eyes": "蓝眼睛，同一脸型与五官结构",
+    "outfit": "深蓝长裙、白鲸鱼图案围裙和荷叶边、裙摆金色纹样、背部白大蝴蝶结",
+    "shoes": "白色袜子和深蓝低跟鞋",
+    "accessories": [
+      "女仆头饰",
+      "蓝色头饰蝴蝶结",
+      "后腰白色大蝴蝶结",
+      "蓝色鲸尾"
+    ],
+    "assumptions": [
+      "色板为近似设计值，未精确取色",
+      "鲸尾连接结构需补视图和建模验证"
+    ]
+  },
+  "palette": [
+    "#24234F",
+    "#4262A3",
+    "#81A8CF",
+    "#D6D4E2",
+    "#FFFFFF",
+    "#FAC4B7",
+    "#D7AD75"
+  ],
+  "details": [
+    {
+      "id": "neck-bow",
+      "label": "领结",
+      "description": "胸前深蓝领结及中心饰品"
+    },
+    {
+      "id": "head-bow",
+      "label": "头饰蝴蝶结",
+      "description": "白头饰旁蓝色蝴蝶结及位置"
+    },
+    {
+      "id": "apron-pattern",
+      "label": "围裙图案",
+      "description": "白围裙下部蓝鲸鱼图案"
+    },
+    {
+      "id": "skirt-trim",
+      "label": "裙摆装饰",
+      "description": "金色纹样、蝴蝶结与白色荷叶边"
+    },
+    {
+      "id": "shoes",
+      "label": "鞋子",
+      "description": "深蓝低跟鞋与白袜结构"
+    },
+    {
+      "id": "back-bow",
+      "label": "后腰蝴蝶结",
+      "description": "背部白色大蝴蝶结及下垂飘带"
+    },
+    {
+      "id": "tail",
+      "label": "尾巴",
+      "description": "蓝色鲸尾渐变、轮廓及身体连接关系"
+    }
+  ],
+  "exclusions": [
+    "不得省略鲸尾或后腰结",
+    "不得改变裙装主体颜色",
+    "不得增加规格以外的配件"
+  ],
+  "output": {
+    "format": "glb",
+    "sheetTargetSize": [
+      3072,
+      2048
+    ],
+    "embeddedTextures": true
+  },
+  "modelInputViews": [
+    "front",
+    "left",
+    "right",
+    "back"
+  ]
+}

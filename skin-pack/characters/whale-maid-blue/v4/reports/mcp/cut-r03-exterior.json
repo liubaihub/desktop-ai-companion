@@ -1,0 +1,17 @@
+{
+  "status": "independent-comparison",
+  "unmodifiedFaces": 1499714,
+  "originalVerticesIdentical": true,
+  "persistentIDsIdentical": true,
+  "trianglesIdentical": true,
+  "uvIdentical": true,
+  "partsIdentical": true,
+  "sourceIDsIdentical": true,
+  "maxCornerNormalError": 1.952052116394043e-05,
+  "changedNormalFaces": [
+    1089138,
+    1089152,
+    1089179
+  ],
+  "passed": false
+}

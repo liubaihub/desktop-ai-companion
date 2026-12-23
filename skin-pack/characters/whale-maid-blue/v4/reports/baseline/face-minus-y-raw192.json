@@ -1,0 +1,47 @@
+{
+  "status": "rendered-visual-review-pending",
+  "view": "face-minus-y",
+  "directionSemantics": "axis-candidate-pending-visual-check",
+  "devices": [
+    {
+      "name": "NVIDIA GeForce RTX 4050 Laptop GPU",
+      "type": "CUDA",
+      "use": false
+    },
+    {
+      "name": "AMD Ryzen 7 8845H w/ Radeon 780M Graphics",
+      "type": "CPU",
+      "use": false
+    },
+    {
+      "name": "NVIDIA GeForce RTX 4050 Laptop GPU",
+      "type": "OPTIX",
+      "use": true
+    }
+  ],
+  "pid": 14424,
+  "samples": 192,
+  "denoising": false,
+  "exposure": -1.0,
+  "viewTransform": "Standard",
+  "camera": {
+    "position": [
+      0.0,
+      -4.0,
+      1.2699999809265137
+    ],
+    "target": [
+      0,
+      0,
+      1.27
+    ],
+    "orthoScale": 0.42
+  },
+  "source": "C:\\Users\\27396\\Desktop\\APP\\3D 版 AI 桌面伴侣皮肤包\\characters\\whale-maid-blue\\v4\\source\\character-high.blend",
+  "renderSeconds": 9.52,
+  "matchingNvidiaComputeProcessLines": [
+    "14424, C:\\Users\\27396\\Desktop\\APP\\3D �� AI �������Ƥ����\\tools\\blender-4.5.14-windows-x64\\blender.exe, [N/A]"
+  ],
+  "imageBytes": 1893976,
+  "deviceQueryErrors": []
+}
