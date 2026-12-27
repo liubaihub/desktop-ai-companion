@@ -37,7 +37,7 @@ function trayIcon() {
 
 function createTray({ win, store, deps = {} }) {
   const tray = new Tray(trayIcon());
-  tray.setToolTip('AI 语音助手');
+  tray.setToolTip('AI 桌面伴侣');
 
   const toggleVisible = (w) => {
     if (w.isVisible()) w.hide();
@@ -93,7 +93,7 @@ function createTray({ win, store, deps = {} }) {
    * 托盘气泡通知(Windows balloon / modern toast)。
    * 用于「最小化到托盘」时明确告诉用户:程序没退出,点这里能唤回。
    */
-  function displayBalloon({ title = 'AI 语音助手', content = '', silent = true } = {}) {
+  function displayBalloon({ title = 'AI 桌面伴侣', content = '', silent = true } = {}) {
     try {
       if (typeof tray.displayBalloon === 'function') {
         const icon = iconPngPath();

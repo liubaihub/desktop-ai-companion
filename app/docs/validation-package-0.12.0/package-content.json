@@ -1,0 +1,254 @@
+{
+  "version": "0.12.0",
+  "archiveSha256": "2ad5bfbd61fd213981009d84c53554e7d00267e85de726bd351d895bbfb4c983",
+  "checks": [
+    {
+      "name": "应用版本与当前源码一致",
+      "passed": true
+    },
+    {
+      "name": "构建、主进程和 preload 字节完整一致",
+      "passed": true
+    },
+    {
+      "name": "未包含用户配置、Python 环境和开发渲染源码",
+      "passed": true
+    },
+    {
+      "name": "托盘与窗口图标随包存在",
+      "passed": true
+    }
+  ],
+  "files": [
+    {
+      "file": "dist/assets/index-B1KpVolt.css",
+      "bytes": 10605,
+      "sha256": "a83f79bff62ac630f0dd95739aa43b9e2602a914747810e0d96d59feb3132252"
+    },
+    {
+      "file": "dist/assets/index-DqZsjKie.js",
+      "bytes": 132148,
+      "sha256": "17360d2643bd9e24daaf47724a41fc0e763824447492fbb3425c98dcfde43b4d"
+    },
+    {
+      "file": "dist/assets/pet3d-ppq419Ax.js",
+      "bytes": 779249,
+      "sha256": "49230f206db6efaf4f29caafb61cf05fa26f75419d9802ab691c38468a3f2a4b"
+    },
+    {
+      "file": "dist/assets/subtitle-BQfZ70fG.js",
+      "bytes": 1002,
+      "sha256": "3c7dde7fda0fd179195c73438e9bbead173b467157835d02eaaa492b2a39dfd3"
+    },
+    {
+      "file": "dist/index.html",
+      "bytes": 1468,
+      "sha256": "b2be1472ccbf7cb7a54a229db16ea1a32d650a1e2613c3e60710ade3a7cdddb9"
+    },
+    {
+      "file": "dist/licenses/AIRI-LICENSE.txt",
+      "bytes": 1075,
+      "sha256": "f334260edf0508041280b534ca9d0abd5a02a9626c1d2e20a556ac4eb72b07f9"
+    },
+    {
+      "file": "dist/licenses/Cubism-Framework-LICENSE.md",
+      "bytes": 2234,
+      "sha256": "7ed849bff1e6499aa7cd882e47d246ddbbe06817c1e84cb974df949488302614"
+    },
+    {
+      "file": "dist/licenses/Live2D-Core-NOTICE.txt",
+      "bytes": 302,
+      "sha256": "9c9ee7cdd4aa608a82ba583bd422a5f3ac3b37f45f9a61781fb068bcee069fb7"
+    },
+    {
+      "file": "dist/licenses/PIXI-LICENSE.txt",
+      "bytes": 1092,
+      "sha256": "5ce7447bc57f7349ffc48338782fbcabe613696e00712b20d66bc58e780f9473"
+    },
+    {
+      "file": "dist/licenses/pixi-live2d-display-LICENSE.txt",
+      "bytes": 1061,
+      "sha256": "8ccace668a041e78ed525d091b0b5daf8b623ff447f912616de535415e4f302f"
+    },
+    {
+      "file": "dist/licenses/three-LICENSE.txt",
+      "bytes": 1081,
+      "sha256": "8b378ebe60e2fe500158cb0ac71cb5e8b7d92953c2abcc63a0eb90499653b5bc"
+    },
+    {
+      "file": "dist/licenses/three-vrm-LICENSE.txt",
+      "bytes": 1072,
+      "sha256": "279ec82987aec7e72ecb9850bb704a87e352d577bc7581454c30f3551a88ea92"
+    },
+    {
+      "file": "dist/licenses/VENDOR-NOTICES.md",
+      "bytes": 3825,
+      "sha256": "3ec94ccd583ecf1b7a78718ab8fb23c93a1a997f17c1e8986fdf8f21228e4c9f"
+    },
+    {
+      "file": "dist/pets/vrm-sample/character.vrm",
+      "bytes": 10776032,
+      "sha256": "12c2b97e95e700783a6a550dc0eee2d7880aeedccef9ae67bc4c5a2f0f2631a2"
+    },
+    {
+      "file": "dist/pets/vrm-sample/LICENSE.txt",
+      "bytes": 1072,
+      "sha256": "279ec82987aec7e72ecb9850bb704a87e352d577bc7581454c30f3551a88ea92"
+    },
+    {
+      "file": "dist/pets/vrm-sample/metadata.json",
+      "bytes": 575,
+      "sha256": "0256d1dd83ef76590cdf7b44fbb6f88aa674f7be501350d3b3ca6dee9ad5162c"
+    },
+    {
+      "file": "dist/pets/vrm-sample/README.md",
+      "bytes": 736,
+      "sha256": "881896ea022839b1d28ae053e208af87c9e5e5862bad409a2fe578209a36463f"
+    },
+    {
+      "file": "dist/vendor/live2d/live2dcubismcore.min.js",
+      "bytes": 207155,
+      "sha256": "25ae938cb4fe282ce189b357bcc97e603d1e1f7ec78bf04150d401c23cdc792f"
+    },
+    {
+      "file": "dist/vendor/live2d/pixi-live2d-cubism4.min.js",
+      "bytes": 119922,
+      "sha256": "af1267e6d52759b245766c578d905bfa025b532d5c3cc727c370957c4409e21b"
+    },
+    {
+      "file": "dist/vendor/live2d/pixi.min.js",
+      "bytes": 456133,
+      "sha256": "9ddba9cd78bc8610a1d445ec939393888be83925c78e40d66d9a17e98450228d"
+    },
+    {
+      "file": "src/main/backend-supervisor.cjs",
+      "bytes": 17694,
+      "sha256": "5183463558f9d4dcd47970a389ad3173a5177273e80471018138a7bc6f8a2807"
+    },
+    {
+      "file": "src/main/bigmodel-rest.cjs",
+      "bytes": 13157,
+      "sha256": "afe825139270f975d81a714fcc055d10c7c69fe59b2509babf7e547cdf7b1914"
+    },
+    {
+      "file": "src/main/config-store.cjs",
+      "bytes": 3870,
+      "sha256": "ca87ca44e889869c96468552ce2a4f2e8e3c438a06173ef305d9c93f23fd0f38"
+    },
+    {
+      "file": "src/main/llm-fallback.cjs",
+      "bytes": 4870,
+      "sha256": "bc48e3ebecefce0b5a95ea77d9a31df98bcee338eda58db7174e96df2433386a"
+    },
+    {
+      "file": "src/main/llm-providers.cjs",
+      "bytes": 6683,
+      "sha256": "a1c66fdd591de19586f288e7855cd204980722caa83335d433681002576056bc"
+    },
+    {
+      "file": "src/main/logger.cjs",
+      "bytes": 1680,
+      "sha256": "1e4ccf88fde4413356270b81a2c9a4c7b56d9803656c4b5146d0e58462c88de1"
+    },
+    {
+      "file": "src/main/main.cjs",
+      "bytes": 89622,
+      "sha256": "bc139b3a2d300a8f11c48c5f913f7fb06205853d6eed11c01983fe13461739dd"
+    },
+    {
+      "file": "src/main/memory-crypto.cjs",
+      "bytes": 2838,
+      "sha256": "53787fdc20193b2b1a3d7f67037b7c57291d814c6902ec5ce5dc51b198a2c404"
+    },
+    {
+      "file": "src/main/memory-episode.cjs",
+      "bytes": 10168,
+      "sha256": "5492fea86006109f65bc199b763069ad269e09c2ff082a56be525462c5627980"
+    },
+    {
+      "file": "src/main/memory-policy.cjs",
+      "bytes": 10435,
+      "sha256": "1dc550df74a23c13662a1c26dd671ec4f62344d87234da3a86859d7886aa0fb5"
+    },
+    {
+      "file": "src/main/memory-store.cjs",
+      "bytes": 14902,
+      "sha256": "2f72288bfe4c9e8822eb04678206dd2a94d07e6738c63f0dd76119a27577c23e"
+    },
+    {
+      "file": "src/main/pet-skins.cjs",
+      "bytes": 7517,
+      "sha256": "c4de838b69a6769f8c3b716b0a2575d7e2f852e65bc9fe8b2402b6467e67e0bc"
+    },
+    {
+      "file": "src/main/pipeline-token.cjs",
+      "bytes": 4323,
+      "sha256": "45912d12fc24643d74affaabb611d34d3c680d150427a83a4f6aaa1193ab3723"
+    },
+    {
+      "file": "src/main/realtime-client.cjs",
+      "bytes": 9078,
+      "sha256": "124bdcb391e6aa274c395f06825e2a2ade1d353eb4cc4f529d8c5590daa43420"
+    },
+    {
+      "file": "src/main/reminders.cjs",
+      "bytes": 7011,
+      "sha256": "c452ebc9fb90c49863f2cb10669298588774258a7d7ed8da2f5887647d51f194"
+    },
+    {
+      "file": "src/main/retention.cjs",
+      "bytes": 2640,
+      "sha256": "96d5ed86b8042653a47d18c624163084328c81ef68c2dd73f33ac0136199c7dd"
+    },
+    {
+      "file": "src/main/scan-cache.cjs",
+      "bytes": 1725,
+      "sha256": "01104b2654eb82888ba7cc658b87469ffbde39e34174df10a238b0b3141b7769"
+    },
+    {
+      "file": "src/main/screen-capture.cjs",
+      "bytes": 1169,
+      "sha256": "64bd000e217b6bfd9541735aafc55984ab5b0c26882f15d9d76cdf14afc544ba"
+    },
+    {
+      "file": "src/main/secret-box.cjs",
+      "bytes": 2017,
+      "sha256": "50c499f84dc6b442b959f0220af5d2124dc6bac2deee53d2e3b49c082c6f8dc6"
+    },
+    {
+      "file": "src/main/security.cjs",
+      "bytes": 1378,
+      "sha256": "a4e30318f6ecffc28612015359f4b9216bbcd9764acb71f3099effd766caf628"
+    },
+    {
+      "file": "src/main/system-ctl.cjs",
+      "bytes": 23985,
+      "sha256": "05631ecc2e755582a35a89331afad9f3c030a910ce96d0e388da255ec608989f"
+    },
+    {
+      "file": "src/main/task-runner.cjs",
+      "bytes": 31998,
+      "sha256": "86acc7133c54774f9af24c468a40b0572b0bfdb0411f90dfdc72dd2696309e26"
+    },
+    {
+      "file": "src/main/trash-confirm.cjs",
+      "bytes": 818,
+      "sha256": "85745cc3f4ad09c0cebe772d377cc488e07b2716e6613388da0cb3259c071256"
+    },
+    {
+      "file": "src/main/tray.cjs",
+      "bytes": 3909,
+      "sha256": "e3042a79141a1737d6b7b0cbabfafcdd947ca8ae79efe091a650b6ba362c74fb"
+    },
+    {
+      "file": "src/main/vrm-assets.cjs",
+      "bytes": 5393,
+      "sha256": "fd64920e29e0719a9308c83da611d2c6454b4cb651a56f8026b9cc3a433dab12"
+    },
+    {
+      "file": "src/preload/preload.cjs",
+      "bytes": 4759,
+      "sha256": "d69cf7b2f3521295e0e0316e683d8b8e8e702300f0132c8c61336c5f4ba6b34e"
+    }
+  ]
+}

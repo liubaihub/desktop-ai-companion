@@ -1,0 +1,5 @@
+{"at":"2026-12-26T12:33:25.793Z","elapsedSec":9,"processes":7,"cpuSeconds":3.83,"cpuPercentOfOneCore":0,"cpuPercentOfMachine":0,"workingSetMB":982.6,"privateMB":712.9,"reconnects":0}
+{"at":"2026-12-26T12:33:36.513Z","elapsedSec":19,"processes":7,"cpuSeconds":5,"cpuPercentOfOneCore":10.93,"cpuPercentOfMachine":0.68,"workingSetMB":961.2,"privateMB":688.9,"reconnects":0}
+{"at":"2026-12-26T12:33:47.203Z","elapsedSec":30,"processes":7,"cpuSeconds":7.05,"cpuPercentOfOneCore":19.15,"cpuPercentOfMachine":1.2,"workingSetMB":949.1,"privateMB":674.9,"reconnects":0}
+{"at":"2026-12-26T12:33:57.853Z","elapsedSec":41,"processes":7,"cpuSeconds":7.84,"cpuPercentOfOneCore":7.48,"cpuPercentOfMachine":0.47,"workingSetMB":948.8,"privateMB":674.1,"reconnects":0}
+{"at":"2026-12-26T12:34:08.511Z","elapsedSec":51,"processes":7,"cpuSeconds":9.52,"cpuPercentOfOneCore":15.69,"cpuPercentOfMachine":0.98,"workingSetMB":949.8,"privateMB":675,"reconnects":0}

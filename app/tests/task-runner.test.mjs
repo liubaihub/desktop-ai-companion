@@ -136,12 +136,38 @@ test('createDeduper:同签名 ttl 内只执行一次并复用结果', async () =
     return { ok: true, spoken: `执行了 ${intent.type}` };
   };
   const runDeduped = createDeduper(run, { now: () => clock });
-  const first = await runDeduped({ type: 'open', target: '微信' });
-  const second = await runDeduped({ type: 'open', target: '微信' }); // 3s 后同句经云端工具再来
+  const first = await runDeduped({ type: 'open', target: '微信' }, { source: 'renderer' });
+  const second = await runDeduped({ type: 'open', target: '微信' }, { source: 'cloud' }); // 同句经云端工具再来
   assert.equal(calls.length, 1);
   assert.equal(first.ok, true);
   assert.equal(second.deduped, true);
   assert.equal(second.spoken, '执行了 open');
+});
+
+test('createDeduper:同一来源再说一遍会重新执行，执行中的另一来源会等待', async () => {
+  let release;
+  const calls = [];
+  const runDeduped = createDeduper(async (intent) => {
+    calls.push(intent.type);
+    await new Promise((resolve) => { release = resolve; });
+    return { ok: true, spoken: intent.type };
+  }, { now: () => 1000 });
+  const first = runDeduped({ type: 'volume_up' }, { source: 'renderer' });
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  const second = runDeduped({ type: 'volume_up' }, { source: 'cloud' });
+  release();
+  const [a, b] = await Promise.all([first, second]);
+  assert.equal(calls.length, 1);
+  assert.equal(a.ok, true);
+  assert.equal(b.deduped, true);
+
+  const again = createDeduper(async () => {
+    calls.push('again');
+    return { ok: true, spoken: 'again' };
+  }, { now: () => 2000 });
+  await again({ type: 'volume_up' }, { source: 'renderer' });
+  await again({ type: 'volume_up' }, { source: 'renderer' });
+  assert.equal(calls.filter((x) => x === 'again').length, 2);
 });
 
 test('createDeduper:不同签名互不影响,超时后重新执行', async () => {
@@ -151,11 +177,11 @@ test('createDeduper:不同签名互不影响,超时后重新执行', async () =>
     calls.push(intent.type);
     return { ok: true, spoken: intent.type };
   }, { now: () => clock });
-  await runDeduped({ type: 'volume_up' });
-  await runDeduped({ type: 'volume_down' });
+  await runDeduped({ type: 'volume_up' }, { source: 'renderer' });
+  await runDeduped({ type: 'volume_down' }, { source: 'renderer' });
   assert.equal(calls.length, 2);
   clock += 4001; // 超过 ttl
-  await runDeduped({ type: 'volume_up' });
+  await runDeduped({ type: 'volume_up' }, { source: 'cloud' });
   assert.equal(calls.length, 3);
 });
 
@@ -165,8 +191,8 @@ test('createDeduper:target 大小写/空白归一后视为同一签名', async (
     calls.push(intent.target);
     return { ok: true, spoken: 'x' };
   }, { now: () => 0 });
-  await runDeduped({ type: 'open', target: ' 微信 ' });
-  await runDeduped({ type: 'open', target: '微信' });
+  await runDeduped({ type: 'open', target: ' 微信 ' }, { source: 'renderer' });
+  await runDeduped({ type: 'open', target: '微信' }, { source: 'cloud' });
   assert.equal(calls.length, 1);
 });
 

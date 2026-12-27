@@ -32,6 +32,18 @@ function setSysctlLog(fn) {
 const KEY_ADD_TYPE =
   "Add-Type -Namespace W -Name K -MemberDefinition '[DllImport(\"user32.dll\")] public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);'";
 
+const FG_CS = `
+using System;
+using System.Text;
+using System.Runtime.InteropServices;
+public class CompanionFg {
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr hWnd, StringBuilder lpString, int nMaxCount);
+  public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }
+}
+`;
+
 const CORE_AUDIO_CS = `
 using System;
 using System.Runtime.InteropServices;
@@ -78,6 +90,7 @@ const INIT_SCRIPT = [
   `[Console]::OutputEncoding = [Text.Encoding]::UTF8`,
   KEY_ADD_TYPE,
   `Add-Type @'\n${CORE_AUDIO_CS}\n'@`,
+  `Add-Type @'\n${FG_CS}\n'@`,
   `function Get-VolEndpoint {`,
   `  $en = New-Object MMDeviceEnumeratorComObject`,
   `  $dev = $null`,
@@ -437,8 +450,88 @@ const switchWindow = async () => {
   return r.ok ? { ok: true } : { ok: false, error: r.error || r.out };
 };
 
-/** Alt+F4 关闭前台窗口 */
+function hwndToKey(value) {
+  if (value == null || value === '') return '';
+  if (Buffer.isBuffer(value)) {
+    if (value.length >= 8) return value.readBigUInt64LE(0).toString();
+    if (value.length >= 4) return String(value.readUInt32LE(0));
+    return '';
+  }
+  const raw = String(value).trim().replace(/^HWND:/i, '');
+  if (!raw) return '';
+  try {
+    return /^0x/i.test(raw) ? BigInt(raw).toString() : BigInt(raw).toString();
+  } catch {
+    return raw;
+  }
+}
+
+function isOwnForegroundWindow(fgHwnd, ownHwnds = []) {
+  const fg = hwndToKey(fgHwnd);
+  if (!fg) return false;
+  return (ownHwnds || []).some((hwnd) => hwndToKey(hwnd) === fg);
+}
+
+function coversDisplay(rect, display, slack = 8) {
+  if (!rect || !display) return false;
+  const x = Number(rect.x);
+  const y = Number(rect.y);
+  const w = Number(rect.width);
+  const h = Number(rect.height);
+  if (![x, y, w, h, display.x, display.y, display.width, display.height].every(Number.isFinite)) return false;
+  return x <= display.x + slack
+    && y <= display.y + slack
+    && x + w >= display.x + display.width - slack
+    && y + h >= display.y + display.height - slack;
+}
+
+let _ownHwndProvider = () => [];
+function setOwnHwndProvider(fn) {
+  _ownHwndProvider = typeof fn === 'function' ? fn : () => [];
+}
+
+function fgQueryScript({ oneShot = false } = {}) {
+  const body = [
+    '$h = [CompanionFg]::GetForegroundWindow()',
+    '$sb = New-Object System.Text.StringBuilder 512',
+    '[void][CompanionFg]::GetWindowText($h, $sb, $sb.Capacity)',
+    '$r = New-Object CompanionFg+RECT',
+    '[void][CompanionFg]::GetWindowRect($h, [ref]$r)',
+    "$line = ('FG:{0}|{1}|{2}|{3}|{4}|{5}' -f $h.ToInt64(), $r.Left, $r.Top, $r.Right, $r.Bottom, ($sb.ToString() -replace '[\\r\\n|]',' '))",
+  ];
+  if (oneShot) {
+    return [`Add-Type @'\n${FG_CS}\n'@`, ...body, 'Write-Output $line'].join('\n');
+  }
+  return [...body, '$result = $line'].join('; ');
+}
+
+function parseForegroundInfo(out) {
+  const m = String(out || '').match(/FG:(-?\d+)\|(-?\d+)\|(-?\d+)\|(-?\d+)\|(-?\d+)\|(.*)$/);
+  if (!m) return null;
+  const left = Number(m[2]);
+  const top = Number(m[3]);
+  const right = Number(m[4]);
+  const bottom = Number(m[5]);
+  return {
+    hwnd: m[1],
+    title: m[6] || '',
+    rect: { x: left, y: top, width: right - left, height: bottom - top },
+  };
+}
+
+async function getForegroundWindowInfo() {
+  const r = await run(fgQueryScript(), fgQueryScript({ oneShot: true }));
+  return parseForegroundInfo(r.ok ? r.out : '');
+}
+
+/** Alt+F4 关闭前台窗口;前台是桌面伴侣自己时拒绝 */
 const closeForegroundWindow = async () => {
+  try {
+    const info = await getForegroundWindowInfo();
+    if (info && (isOwnForegroundWindow(info.hwnd, _ownHwndProvider()) || /AI 桌面伴侣|AI 语音助手/.test(info.title))) {
+      return { ok: false, error: 'SELF' };
+    }
+  } catch {}
   const codes = [[0x12, 0], ...tap(0x73), [0x12, 2]];
   const r = await run(keyScript(codes), keyScriptOneShot(codes));
   return r.ok ? { ok: true } : { ok: false, error: r.error || r.out };
@@ -633,6 +726,11 @@ module.exports = {
   mediaPrev,
   switchWindow,
   closeForegroundWindow,
+  hwndToKey,
+  isOwnForegroundWindow,
+  coversDisplay,
+  setOwnHwndProvider,
+  getForegroundWindowInfo,
   lockScreen,
   minimizeAll,
   setSysctlLog,

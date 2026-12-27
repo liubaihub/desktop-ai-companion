@@ -6,6 +6,8 @@ import json
 import os
 import sys
 import unittest
+
+import numpy as np
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -121,6 +123,20 @@ class TestPrerollBuffer(unittest.TestCase):
         for _ in range(100):
             ears.push(bytes(1024))
         self.assertEqual(ears._pre.size, 0)
+
+    def test_continuous_speech_is_cut_at_30_seconds(self):
+        decoded = []
+        ears = Ears(lambda _obj: None)
+        ears.asr = SimpleNamespace(vad=SimpleNamespace(is_speech=lambda _frame: True))
+        ears.configure({"preroll_ms": 0})
+        ears.ready = True
+        ears._decode_async = lambda seg, final, seg_id=0: decoded.append(len(seg)) if final else None
+        frame = (np.ones(512, dtype=np.int16) * 800).tobytes()
+        for _ in range(int(31 * 16000 / 512) + 4):
+            ears.push(frame)
+        self.assertTrue(decoded, "连续人声超过 30 秒应切开并送去识别")
+        self.assertLessEqual(max(decoded), 16000 * 30 + 512)
+        self.assertLess(ears._seg.size, 16000 * 30)
 
     def test_enabled_preroll_stays_bounded(self):
         ears = Ears(lambda _obj: None)

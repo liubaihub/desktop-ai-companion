@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseIntent, looksLikeCommand, dangerousIntent, powerIntent, readConfirm, extractWeatherCity } from '../src/renderer/sense/intents.js';
 
-const intent = (s) => parseIntent(s);
+const intent = (s, now) => parseIntent(s, now);
 
 // ---------- 音量 ----------
 test('音量:调大', () => {
@@ -119,6 +119,8 @@ test('删除:进回收站', () => {
   assert.equal(d.target, '旧照片.png');
   // 指代不明的"这个"会落到模糊匹配,由 task-runner 的评分门槛兜底
   assert.equal(intent('删掉这个文件').type, 'trash');
+  assert.equal(intent('帮我删除桌面上的旧照片.png').type, 'trash');
+  assert.equal(intent('我不小心删了报告怎么办'), null);
 });
 
 // ---------- 定时提醒 ----------
@@ -130,14 +132,36 @@ test('提醒:延时', () => {
 });
 
 test('提醒:绝对时刻', () => {
-  const r = intent('三点提醒我开会');
+  const morning = new Date(2026, 11, 26, 10, 0, 0);
+  const r = intent('三点提醒我开会', morning);
   assert.equal(r.type, 'reminder');
-  assert.deepEqual(r.at, { dayOffset: 0, hour: 3, minute: 0 });
+  assert.deepEqual(r.at, { dayOffset: 0, hour: 15, minute: 0 });
   assert.equal(r.note, '开会');
-  const r2 = intent('明天下午三点叫我起床');
+  const r2 = intent('明天下午三点叫我起床', morning);
   assert.equal(r2.type, 'reminder');
-  assert.equal(r2.at.dayOffset, 1);
+  assert.deepEqual(r2.at, { dayOffset: 1, hour: 15, minute: 0 });
   assert.equal(r2.note, '起床');
+});
+
+test('提醒:时段、半点和分钟', () => {
+  const morning = new Date(2026, 11, 26, 10, 0, 0);
+  assert.deepEqual(intent('明天下午三点叫我开会', morning).at, { dayOffset: 1, hour: 15, minute: 0 });
+  assert.deepEqual(intent('今晚8点提醒我吃药', morning).at, { dayOffset: 0, hour: 20, minute: 0 });
+  assert.deepEqual(intent('三点半提醒我喝水', morning).at, { dayOffset: 0, hour: 15, minute: 30 });
+  assert.deepEqual(intent('三点十五分提醒我开会', morning).at, { dayOffset: 0, hour: 15, minute: 15 });
+  assert.deepEqual(intent('明天三点叫我开会', morning).at, { dayOffset: 1, hour: 15, minute: 0 });
+  const evening = new Date(2026, 11, 26, 16, 0, 0);
+  assert.deepEqual(intent('三点提醒我开会', evening).at, { dayOffset: 1, hour: 3, minute: 0 });
+});
+
+test('提醒:取消和每天重复', () => {
+  assert.deepEqual(intent('取消提醒'), { type: 'reminder_cancel', all: false });
+  assert.deepEqual(intent('取消全部提醒'), { type: 'reminder_cancel', all: true });
+  const daily = intent('每天早上八点提醒我吃药', new Date(2026, 11, 26, 10, 0, 0));
+  assert.equal(daily.type, 'reminder');
+  assert.equal(daily.repeat, 'daily');
+  assert.deepEqual(daily.at, { dayOffset: 0, hour: 8, minute: 0 });
+  assert.equal(daily.note, '吃药');
 });
 
 test('提醒:待办列表', () => {

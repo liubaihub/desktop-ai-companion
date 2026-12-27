@@ -5,6 +5,8 @@ dist/
 _research/
 *.log
 config.json
+config.json.pre-v2.bak
+*.pre-v2.bak
 public/live2d/
 public/vendor/
 backend/.venv/
@@ -28,3 +30,6 @@ __pycache__/
 .acceptance-dist/
 .acceptance-profile/
 .acceptance-renderer-profile/
+docs/**/packaged-profile-*/
+docs/**/soak-profile-*/
+.codeartsdoer/

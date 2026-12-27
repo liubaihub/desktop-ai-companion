@@ -4,7 +4,7 @@
  * 采集:
  * - AudioContext 按传入 sampleRate 重采样(本地管线 16k;云端实时 24k,浏览器自动完成),
  *   AudioWorklet 以 Blob 方式内联,免额外构建产物。
- * - 输出 base64(Int16LE)分片,交由上层送云端/后端。
+ * - 输出 PCM16 字节分片。本地管线直接发二进制,云端只在发送前转 base64。
  * - 分片时长 chunkMs 默认 64ms;云端实时按官方建议缩短到 32ms(VAD 触发更跟手)。
  *
  * VAD:
@@ -43,10 +43,6 @@ export function base64Encode(bytes, len) {
 }
 
 const WORKLET_SRC = `
-// 以"函数表达式赋给固定名常量"注入:打包压缩会把 base64Encode 重命名成短名,
-// toString() 嵌入的是改名后的函数体,而下方 class 体是模板静态文本不会被改名 ——
-// 若直接引用原名会 ReferenceError(打包后麦克风静默失效,dev 模式不复现的隐性坑)。
-const base64Encode = (${base64Encode.toString()});
 class CaptureProcessor extends AudioWorkletProcessor {
   constructor(options) {
     super();
@@ -69,22 +65,32 @@ class CaptureProcessor extends AudioWorkletProcessor {
     return true;
   }
   _flush() {
-    const byteLen = this._idx * 2;
-    const bytes = new Uint8Array(this._buf.buffer, 0, byteLen);
-    this.port.postMessage({ pcm: base64Encode(bytes, byteLen) });
+    const copy = this._buf.slice(0, this._idx);
+    this.port.postMessage({ pcm: copy.buffer }, [copy.buffer]);
   }
 }
 registerProcessor('capture-processor', CaptureProcessor);
 `;
 
-function b64FromInt16(int16Arr) {
-  const bytes = new Uint8Array(int16Arr.buffer, int16Arr.byteOffset, int16Arr.byteLength);
-  let bin = '';
-  const CH = 0x8000;
-  for (let i = 0; i < bytes.length; i += CH) {
-    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + CH));
+export function pcmToBase64(pcm) {
+  const bytes = pcm instanceof ArrayBuffer
+    ? new Uint8Array(pcm)
+    : new Uint8Array(pcm.buffer, pcm.byteOffset, pcm.byteLength);
+  return base64Encode(bytes, bytes.length);
+}
+
+export function fastRmsPcm(pcm) {
+  const view = pcm instanceof ArrayBuffer
+    ? new DataView(pcm)
+    : new DataView(pcm.buffer, pcm.byteOffset, pcm.byteLength);
+  const n = view.byteLength >> 1;
+  if (!n) return 0;
+  let sum = 0;
+  for (let i = 0; i < n; i++) {
+    const v = view.getInt16(i * 2, true) / 32768;
+    sum += v * v;
   }
-  return btoa(bin);
+  return Math.sqrt(sum / n);
 }
 
 export function int16Base64ToFloat32(b64) {
@@ -101,7 +107,7 @@ export function int16Base64ToFloat32(b64) {
 /** 麦克风采集器 */
 export class MicCapture {
   constructor({ onChunk, onLevel, sampleRate = 16000, chunkMs = 64, audioProc = {} }) {
-    this.onChunk = onChunk; // (base64Pcm, floatSamples) => void
+    this.onChunk = onChunk; // (pcmArrayBuffer) => void
     this.onLevel = onLevel; // (rms:number)=>void
     this.sampleRate = sampleRate; // 浏览器会把设备流重采样到该率(本地 16k / 云端 24k)
     this.chunkMs = chunkMs;
@@ -148,8 +154,8 @@ export class MicCapture {
       this.node = new AudioWorkletNode(this.ctx, 'capture-processor', { processorOptions: { chunkTarget } });
       this.node.port.onmessage = ({ data }) => {
         // 门控只影响云端转发(onChunk),VAD/能量律动始终运行
-        const b64 = data.pcm;
-        const rms = fastRmsB64(b64);
+        const pcm = data.pcm;
+        const rms = fastRmsPcm(pcm);
         this.onLevel?.(rms);
         this._feedVad(rms);
         // 诊断统计(物理闭环排查用):采集帧数 / 实际转发帧数 / 最大电平
@@ -160,7 +166,7 @@ export class MicCapture {
           st.gateOpen = this.gateOpen;
           if (this.gateOpen) st.forwarded++;
         } catch {}
-        if (this.gateOpen) this.onChunk?.(b64);
+        if (this.gateOpen) this.onChunk?.(pcm);
       };
       src.connect(this.node);
       // 不连 destination:避免回环
@@ -214,15 +220,9 @@ export class MicCapture {
 
 export function fastRmsB64(b64) {
   const raw = atob(b64);
-  let sum = 0;
-  const n = raw.length >> 1;
-  if (!n) return 0;
-  for (let i = 0; i < n * 2; i += 2) {
-    const unsigned = raw.charCodeAt(i) | (raw.charCodeAt(i + 1) << 8);
-    const v = (unsigned >= 0x8000 ? unsigned - 0x10000 : unsigned) / 32768;
-    sum += v * v;
-  }
-  return Math.sqrt(sum / n);
+  const bytes = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+  return fastRmsPcm(bytes);
 }
 
 /** 实时音频流播放器(支持打断 + 幅度回报) */

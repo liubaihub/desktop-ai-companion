@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MicCapture, PcmPlayer, fastRmsB64 } from '../src/renderer/voice/audio-io.js';
+import { MicCapture, PcmPlayer, fastRmsB64, fastRmsPcm, pcmToBase64 } from '../src/renderer/voice/audio-io.js';
 import { LocalPipelineSession } from '../src/renderer/voice/local-pipeline.js';
 import { CloudRealtimeSession } from '../src/renderer/voice/cloud-realtime.js';
 import { bus } from '../src/renderer/bus.js';
@@ -15,7 +15,7 @@ function override(t, key, value) {
 function harness(t, rtToolRun = async () => ({ ok: true, spoken: '完成' })) {
   const sent = [], history = [];
   override(t, 'window', { companion: {
-    on: () => () => {}, rtSend: (event) => sent.push(event), rtClose() {},
+    on: () => () => {}, rtSend: (event) => { sent.push(event); return true; }, rtClose() {},
     addHistory: async (...entry) => { history.push(entry); }, rtToolRun,
   } });
   override(t, 'WebSocket', class { static OPEN = 1; });
@@ -32,6 +32,8 @@ test('PCM RMS uses signed 16-bit samples and rejects low amplitude noise as spee
   assert.equal(fastRmsB64(Buffer.from(samples.buffer).toString('base64')), 1 / 32768);
   const loud = Int16Array.from([-16384, 16384]);
   assert.equal(fastRmsB64(Buffer.from(loud.buffer).toString('base64')), 0.5);
+  assert.equal(fastRmsPcm(loud.buffer), 0.5);
+  assert.equal(pcmToBase64(loud.buffer), Buffer.from(loud.buffer).toString('base64'));
   const mic = new MicCapture({}); let speechStarts = 0;
   mic.onSpeechStart = () => speechStarts++;
   for (let i = 0; i < 50; i++) mic._feedVad(fastRmsB64(Buffer.from(samples.buffer).toString('base64')));
@@ -147,6 +149,55 @@ test('cloud interrupted tools cannot emit a stale result or drain the next tool'
   assert.deepEqual(executed, ['first']);
   assert.equal(sent.some((e) => e.item?.type === 'function_call_output'), false);
   assert.equal(session._toolInFlight, false);
+});
+
+test('local pipeline sends microphone PCM as binary without a base64 round trip', (t) => {
+  harness(t);
+  const session = new LocalPipelineSession({ config: {} });
+  const sent = [];
+  session.ws = { readyState: 1, send: (payload) => sent.push(payload) };
+  const pcm = Int16Array.from([1, -2, 3]).buffer;
+  session._sendAudio(pcm);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0] instanceof ArrayBuffer, true);
+  assert.deepEqual(new Uint8Array(sent[0]), new Uint8Array(pcm));
+});
+
+test('cloud microphone chunks stay binary until the realtime payload needs base64', (t) => {
+  const { sent } = harness(t);
+  const session = cloud();
+  t.after(() => session.dispose());
+  assert.equal(session.sleeping, false);
+  const pcm = Int16Array.from([9, -9]).buffer;
+  session._onMicChunk(pcm);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].type, 'input_audio_buffer.append');
+  assert.equal(sent[0].audio, pcmToBase64(pcm));
+});
+
+test('cloud sleep buffer keeps preroll, caps at 30s, and does not clear until send succeeds', async (t) => {
+  const { sent } = harness(t);
+  let allow = false;
+  window.companion.rtSend = (event) => {
+    if (!allow) return false;
+    sent.push(event);
+    return true;
+  };
+  const session = new CloudRealtimeSession({ config: { voice: { wakeRequired: true, wakeWord: '小硕', awakeSeconds: 300 } } });
+  session.started = true;
+  session._sessionReady = true;
+  t.after(() => session.dispose());
+  for (let i = 0; i < 30; i++) session._onMicChunk(`pre-${i}`);
+  session._onMicSpeechStart();
+  assert.ok(session._sleepBuf.length >= 20, '起音时应带上约 800ms 预卷');
+  for (let i = 0; i < 1200; i++) session._onMicChunk(`c-${i}`);
+  assert.ok(session._sleepBuf.length <= Math.ceil(30000 / 32));
+  await session._flushSleepBuffer();
+  assert.ok(session._sleepBuf.length > 0, '发送失败时缓冲不能清空');
+  allow = true;
+  await session._flushSleepBuffer();
+  assert.equal(session._sleepBuf.length, 0);
+  assert.equal(sent.at(-1).type, 'input_audio_buffer.commit');
 });
 
 test('cloud wake sentence marks its remaining question for explicit reply and records it once', (t) => {

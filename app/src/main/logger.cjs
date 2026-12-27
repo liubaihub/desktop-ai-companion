@@ -6,6 +6,7 @@
  */
 const fs = require('node:fs');
 const path = require('node:path');
+const { redactSecrets, localDayStamp } = require('./security.cjs');
 
 function createLogger(dir) {
   let file = null;
@@ -18,7 +19,7 @@ function createLogger(dir) {
 
   function write(level, args) {
     try {
-      const today = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+      const today = localDayStamp();
       if (!file || today !== day) {
         fs.mkdirSync(dir, { recursive: true });
         file = path.join(dir, `companion-${today}.log`);
@@ -31,7 +32,7 @@ function createLogger(dir) {
           try { return JSON.stringify(a); } catch { return String(a); }
         })
         .join(' ');
-      fs.appendFileSync(file, `[${ts()}] [${level}] ${body}\n`, 'utf8');
+      fs.appendFileSync(file, `[${ts()}] [${level}] ${redactSecrets(body)}\n`, 'utf8');
     } catch {
       // 日志失败绝不拖垮主流程
     }

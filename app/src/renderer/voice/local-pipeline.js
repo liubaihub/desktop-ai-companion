@@ -202,6 +202,7 @@ export class LocalPipelineSession {
       }
       this._starting = false;
       this.started = true;
+      this._bindDeviceChange();
       this._setState(this.awake ? AppState.LISTENING : 'sleeping');
       bus.emit('session:started');
       if (this.sleeping) {
@@ -386,7 +387,7 @@ export class LocalPipelineSession {
       silence_ms: v.silenceMs ?? 600,
       bargein_ms: v.bargeInMs ?? 220,
       preroll_ms: v.prerollMs ?? 800,
-      partial_ms: v.partialMs ?? 800,
+      partial_ms: this.config.ui?.showAsrSubtitle === true ? (v.partialMs ?? 800) : 0,
       vad_threshold: v.vadThreshold ?? 0.5,
       tts: {
         engine: lp.tts?.engine || 'auto',
@@ -417,7 +418,7 @@ export class LocalPipelineSession {
   /** 建并启动采集,返回实例(由调用方在代际校验通过后才挂到 this.mic,避免旧续体顶替新 mic) */
   async _openMic() {
     const mic = new MicCapture({
-      onChunk: (b64) => this._sendAudio(b64), // MicCapture 内部已按 gateOpen 门控
+      onChunk: (pcm) => this._sendAudio(pcm), // MicCapture 内部已按 gateOpen 门控
       audioProc: this.config.voice?.audioProc || {},
       // 采集电平:仅用于诊断(判断"识别差"到底是音量过低/噪声过高,还是模型问题),不外发
       onLevel: (rms) => {
@@ -433,12 +434,15 @@ export class LocalPipelineSession {
     return mic;
   }
 
-  _sendAudio(b64) {
-    if (this.ws?.readyState !== WebSocket.OPEN || !b64) return;
-    const raw = atob(b64);
-    const bytes = new Uint8Array(raw.length);
-    for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
-    this.ws.send(bytes.buffer);
+  _sendAudio(pcm) {
+    if (this.ws?.readyState !== WebSocket.OPEN || !pcm) return;
+    if (pcm instanceof ArrayBuffer) {
+      this.ws.send(pcm);
+      return;
+    }
+    if (ArrayBuffer.isView(pcm)) {
+      this.ws.send(pcm.buffer.slice(pcm.byteOffset, pcm.byteOffset + pcm.byteLength));
+    }
   }
 
   /**
@@ -504,10 +508,25 @@ export class LocalPipelineSession {
     })();
   }
 
+  _bindDeviceChange() {
+    if (this._onDeviceChange || typeof navigator === 'undefined' || !navigator.mediaDevices?.addEventListener) return;
+    this._onDeviceChange = () => {
+      if (this.started) this._restartMicSoon();
+    };
+    navigator.mediaDevices.addEventListener('devicechange', this._onDeviceChange);
+  }
+
+  _unbindDeviceChange() {
+    if (!this._onDeviceChange) return;
+    try { navigator.mediaDevices?.removeEventListener('devicechange', this._onDeviceChange); } catch {}
+    this._onDeviceChange = null;
+  }
+
   stop() {
     if (!this.started && !this._starting && !this._reconnecting && !this.mic && !this.ws) return;
     this._gen++;   // 作废在途的启动续体(见 start)
     this._micGeneration++;
+    this._unbindDeviceChange();
     this.started = false;
     this._starting = false;
     this._reconnecting = false;
@@ -702,9 +721,9 @@ export class LocalPipelineSession {
   async answerUtterance(text) {
     const t = String(text || '').trim();
     if (!t) return;
+    this._subChatEvents();
     if (this.ws?.readyState !== WebSocket.OPEN) {
-      bus.emit('ui:toast', { kind: 'warn', text: '本地管线未连接,无法回答。' });
-      return;
+      bus.emit('ui:subtitle-flash', '语音引擎未连接，先用文字回答');
     }
     this._answering = true;
     this._buf = '';

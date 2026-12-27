@@ -196,6 +196,7 @@ test('stop 后重启:旧探活返回不能干扰新 start', async () => {
   let probes = 0;
   const sup = new BackendSupervisor({
     isPortOpen: () => ++probes === 1 ? oldProbe.promise : Promise.resolve(true),
+    probeIdentity: async () => true,
   });
   let spawns = 0;
   sup._spawn = () => { spawns += 1; };
@@ -295,6 +296,20 @@ test('旧进程的迟到 stdout/exit/close 不能修改新进程状态或追加�
   assert.equal(sup.restarts.length, restarts);
   assert.notEqual(sup._pollTimer, null);
   sup.stopSync();
+});
+
+test('端口被占用但 hello 对不上时不复用,也不再拉起第二个后端', async () => {
+  let spawns = 0;
+  const sup = new BackendSupervisor({
+    isPortOpen: async () => true,
+    probeIdentity: async () => false,
+    log: () => {},
+  });
+  sup._spawn = () => { spawns += 1; };
+  const result = await sup.start({});
+  assert.equal(result.reason, 'identity-mismatch');
+  assert.equal(sup.status, 'error');
+  assert.equal(spawns, 0);
 });
 
 test('短暂 ready 后再次崩溃:仍受十分钟滑动窗的最大重启次数限制', () => {

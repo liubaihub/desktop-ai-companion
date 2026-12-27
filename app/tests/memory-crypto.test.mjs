@@ -75,7 +75,22 @@ test('非数组输入 lock 原样返回(防御)', () => {
 
 test('helper: isEncryptedValue 前缀判定', () => {
   assert.ok(isEncryptedValue('enc:v1:abc'));
+  assert.ok(isEncryptedValue('enc:v2:abc'));
   assert.ok(!isEncryptedValue('enc:v1'));
   assert.ok(!isEncryptedValue('abc'));
   assert.ok(!isEncryptedValue(123));
+});
+
+test('指定 enc:v2 后新写入用新前缀,旧 enc:v1 仍能还原', () => {
+  const c = createMemoryCrypto({
+    isAvailable: () => true,
+    prefix: 'enc:v2:',
+    encrypt: (plain) => Buffer.from(plain, 'utf8').toString('base64'),
+    decrypt: (b64) => Buffer.from(b64, 'base64').toString('utf8'),
+  });
+  const locked = c.lockHistory(HIST);
+  assert.ok(String(locked).startsWith('enc:v2:'));
+  assert.deepEqual(c.unlockHistory(locked), HIST);
+  const legacy = SECRET_PREFIX + Buffer.from(JSON.stringify(HIST), 'utf8').toString('base64');
+  assert.deepEqual(c.unlockHistory(legacy), HIST);
 });

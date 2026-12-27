@@ -1,0 +1,24 @@
+{
+  "startedAt": "2026-12-26T12:33:17.260Z",
+  "endedAt": "2026-12-26T12:34:17.271Z",
+  "durationMs": 60011,
+  "mode": "demo",
+  "intervalSec": 10,
+  "profile": "C:\\Users\\<user>\\AppData\\Local\\Temp\\companion-soak-profile-jhcccL",
+  "logicalCpus": 16,
+  "samples": 5,
+  "cpuPercentOfOneCore": {
+    "avg": 10.65,
+    "max": 19.15
+  },
+  "workingSetMB": {
+    "avg": 958.3,
+    "max": 982.6
+  },
+  "privateMB": {
+    "avg": 685.2,
+    "max": 712.9
+  },
+  "reconnects": 0,
+  "processes": 7
+}

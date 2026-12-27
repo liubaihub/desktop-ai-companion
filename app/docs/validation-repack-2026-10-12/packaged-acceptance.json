@@ -1,7 +1,7 @@
 {
   "passed": true,
   "version": "0.11.1",
-  "profile": "C:\\Users\\27396\\Desktop\\APP\\3D 版 AI 桌面伴侣\\3D 版 AI 桌面伴侣程序\\docs\\validation-repack-2026-10-12\\packaged-profile-rzJSnw",
+  "profile": "C:\\Users\\<user>\\Desktop\\APP\\3D 版 AI 桌面伴侣\\3D 版 AI 桌面伴侣程序\\docs\\validation-repack-2026-10-12\\packaged-profile-rzJSnw",
   "checks": [
     {
       "name": "应用版本与当前源码一致",

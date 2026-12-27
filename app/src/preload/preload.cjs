@@ -17,6 +17,7 @@ contextBridge.exposeInMainWorld('companion', {
   clearAllMemory: () => ipcRenderer.invoke('mem:clear-all'),
   addHistory: (role, content) => ipcRenderer.invoke('mem:add-history', { role, content }),
   removeEpisode: (id) => ipcRenderer.invoke('mem:remove-episode', id),
+  removeReminder: (id) => ipcRenderer.invoke('mem:remove-reminder', id),
 
   // 端到端延迟埋点(各段毫秒数 -> 主进程日志 [latency])
   reportLatency: (payload) => ipcRenderer.send('diag:latency', payload),
@@ -41,7 +42,9 @@ contextBridge.exposeInMainWorld('companion', {
   // 云端实时语音(阶跃 StepFun Realtime):传输代理。API Key 只留在主进程,
   // 渲染层只发协议事件/收事件流,身份凭据永不跨 IPC 边界。
   rtConnect: () => ipcRenderer.invoke('rt:connect'),
-  rtSend: (event) => ipcRenderer.send('rt:send', event),
+  rtSend: (event) => ipcRenderer.invoke('rt:send', event),
+  gpuStatus: () => ipcRenderer.invoke('gpu:status'),
+  gpuRestore: () => ipcRenderer.invoke('gpu:restore'),
   rtClose: () => ipcRenderer.send('rt:close'),
   rtState: () => ipcRenderer.invoke('rt:state'),
   rtSessionConfig: () => ipcRenderer.invoke('rt:session-config'),
@@ -56,6 +59,7 @@ contextBridge.exposeInMainWorld('companion', {
   setWindowSize: (opts) => ipcRenderer.invoke('win:set-size', opts),
   getWindowBounds: () => ipcRenderer.invoke('win:get-bounds'),
   setWindowPosition: (opts) => ipcRenderer.invoke('win:set-position', opts),
+  setIgnoreMouse: (ignore) => ipcRenderer.send('win:ignore-mouse', !!ignore),
   getWorkArea: (point) => ipcRenderer.invoke('screen:work-area', point),
   quitApp: () => ipcRenderer.invoke('app:quit'),
   openExternal: (url) => ipcRenderer.invoke('shell:open-external', url),
@@ -92,6 +96,7 @@ contextBridge.exposeInMainWorld('companion', {
       'sub:hide',
       'rt:event',
       'rt:status',
+      'app:resume',
     ];
     if (!allowed.includes(channel)) throw new Error(`channel not allowed: ${channel}`);
     const wrapped = (_e, payload) => listener(payload);

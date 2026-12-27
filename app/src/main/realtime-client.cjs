@@ -18,10 +18,15 @@ const DEFAULT_API_BASE = 'wss://api.stepfun.com/v1/realtime';
 const MAX_SESSION_MS = 30 * 60 * 1000;
 const REFRESH_EARLY_MS = 2 * 60 * 1000;
 const CONNECT_TIMEOUT_MS = 15000;
-// 掉线重连退避:0.5s 起、翻倍、封顶 8s;连接稳定 60s 后重置次数
-const RETRY_BASE_MS = 500;
-const RETRY_MAX_MS = 8000;
+// 掉线重连退避:1s 起、翻倍、封顶 60s;连接稳定 60s 后重置次数
+const RETRY_BASE_MS = 1000;
+const RETRY_MAX_MS = 60000;
 const RETRY_STABLE_MS = 60000;
+
+function isAuthFailure(code, reason, errMsg) {
+  const text = `${code || ''} ${reason || ''} ${errMsg || ''}`;
+  return code === 401 || code === 403 || /\b401\b|\b403\b|unauthorized|鉴权失败/i.test(text);
+}
 
 /** 归一化云端错误:ws error / 服务端 error 事件 / 非 0 关闭码都转成人话 */
 function describeClose(code, reason) {
@@ -46,6 +51,7 @@ function createRealtimeClient({ onEvent, onStatus, log = () => {} }) {
   let refreshTimer = null;
   let retryTimer = null;
   let connectWait = null; // 初次连接的 { resolve, reject, timer }
+  let authFailed = false;
   const closedSockets = new WeakSet(); // 每个 socket 的 close 只触发一次后续动作
 
   const status = (s, info) => { try { onStatus(s, info || {}); } catch {} };
@@ -56,7 +62,7 @@ function createRealtimeClient({ onEvent, onStatus, log = () => {} }) {
   }
 
   function scheduleReconnect(why, delayMs) {
-    if (!wanted) return;
+    if (!wanted || authFailed) return;
     // 上一次连接稳定存活足够久,视作网络抖动,重置退避
     if (openedAt && Date.now() - openedAt > RETRY_STABLE_MS) attempts = 0;
     const delay = delayMs ?? Math.min(RETRY_MAX_MS, RETRY_BASE_MS * 2 ** attempts);
@@ -124,9 +130,22 @@ function createRealtimeClient({ onEvent, onStatus, log = () => {} }) {
         }
       });
 
+      sock.on('unexpected-response', (_req, res) => {
+        if (res?.statusCode === 401 || res?.statusCode === 403) {
+          authFailed = true;
+          wanted = false;
+          status('error', { reason: 'auth', detail: describeClose(res.statusCode, '') });
+        }
+      });
+
       sock.on('error', (err) => {
         const first = !openedAt; // open 前的 error = 连接失败(鉴权/DNS/超时)
         log('warn', '[realtime] 连接错误', err?.message || err);
+        if (isAuthFailure(0, '', err?.message)) {
+          authFailed = true;
+          wanted = false;
+          status('error', { reason: 'auth', detail: describeClose(401, err?.message || '') });
+        }
         settleConnect(new Error(first ? `连接失败:${err?.message || '未知错误'}` : '连接错误'));
         if (first) reject(err);
       });
@@ -136,19 +155,24 @@ function createRealtimeClient({ onEvent, onStatus, log = () => {} }) {
         const wasOpen = !!openedAt;
         openedAt = 0;
         if (ws === sock) ws = null;
-        settleConnect(new Error(describeClose(code, reason)));
+        const detail = describeClose(code, reason);
+        settleConnect(new Error(detail));
         if (firstCloseOf(sock)) {
-          // 初次连接就失败:交由 connect() 的 reject 通知渲染层,同时不再自动重连
-          // (渲染层 stop() 会显式 close;用户重试/设置保存后会重新 connect)。
-          if (!wanted) return;
-          if (!wasOpen) {
-            status('error', { reason: 'connect-failed', detail: describeClose(code, reason) });
+          if (!wanted && !authFailed) return;
+          if (authFailed || isAuthFailure(code, reason, detail)) {
+            authFailed = true;
+            wanted = false;
+            status('error', { reason: 'auth', detail });
             return;
           }
-          status('disconnected', { code, reason: describeClose(code, reason) });
-          // 空闲踢线也走快通道:睡眠期的唤醒语音全靠这条连接,空窗越少越可靠
-          // (0.7 曾做 10s 懒重连,实测会让撞上空窗的唤醒词整句丢失,已回退)
-          scheduleReconnect(describeClose(code, reason));
+          if (!wanted) return;
+          status(wasOpen ? 'disconnected' : 'error', {
+            code,
+            reason: wasOpen ? detail : 'connect-failed',
+            detail,
+          });
+          // 开机时网络没好也继续在后台重连,唤醒语音不能因为第一次失败就停住
+          scheduleReconnect(detail);
         }
       });
     });
@@ -164,7 +188,9 @@ function createRealtimeClient({ onEvent, onStatus, log = () => {} }) {
     connect(nextOpts) {
       opts = { ...(opts || {}), ...nextOpts };
       wanted = true;
+      authFailed = false;
       attempts = 0;
+      if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
       if (ws && ws.readyState === WebSocket.OPEN) return Promise.resolve();
       // 旧的半开连接先丢弃,避免新旧并存
       if (ws) { try { ws.close(); } catch {} ws = null; }
@@ -202,6 +228,7 @@ function createRealtimeClient({ onEvent, onStatus, log = () => {} }) {
 
     close() {
       wanted = false;
+      authFailed = false;
       clearTimers();
       const w = connectWait;
       if (w) { clearTimeout(w.timer); connectWait = null; try { w.reject(new Error('已取消')); } catch {} }
@@ -214,4 +241,4 @@ function createRealtimeClient({ onEvent, onStatus, log = () => {} }) {
   };
 }
 
-module.exports = { createRealtimeClient, DEFAULT_API_BASE, describeClose };
+module.exports = { createRealtimeClient, DEFAULT_API_BASE, describeClose, isAuthFailure, RETRY_BASE_MS, RETRY_MAX_MS };

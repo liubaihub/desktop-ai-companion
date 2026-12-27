@@ -1,0 +1,279 @@
+{
+  "version": "0.13.0",
+  "archiveSha256": "0c9059ba9718513307e75e81a0969dc3bce386f572a00cb27471438ccd09112a",
+  "checks": [
+    {
+      "name": "应用版本与当前源码一致",
+      "passed": true
+    },
+    {
+      "name": "构建、主进程和 preload 字节完整一致",
+      "passed": true
+    },
+    {
+      "name": "未包含用户配置、Python 环境和开发渲染源码",
+      "passed": true
+    },
+    {
+      "name": "托盘与窗口图标随包存在",
+      "passed": true
+    }
+  ],
+  "files": [
+    {
+      "file": "dist/assets/index-B1KpVolt.css",
+      "bytes": 10605,
+      "sha256": "a83f79bff62ac630f0dd95739aa43b9e2602a914747810e0d96d59feb3132252"
+    },
+    {
+      "file": "dist/assets/index-B4akgnRZ.js",
+      "bytes": 134018,
+      "sha256": "9c830f51fcd3d91d0fe4dca94a4590cb9a343112e6ae8ea79f1443a1d862033e"
+    },
+    {
+      "file": "dist/assets/pet3d-ET36N0GC.js",
+      "bytes": 779249,
+      "sha256": "b1e7f545073150f49961e65bc2700c191dfaf881a5c22b9062c63291a0c514df"
+    },
+    {
+      "file": "dist/assets/subtitle-Bqohue6V.js",
+      "bytes": 1002,
+      "sha256": "695cb181636aad3e824e020f34c348fec6bfd39ed4cc93e13b7d211b16c1f27a"
+    },
+    {
+      "file": "dist/index.html",
+      "bytes": 1468,
+      "sha256": "8cae1e59960c0c9559706f9a03ab194aa2801d0a9f093952dcf8c3125cb1b2f0"
+    },
+    {
+      "file": "dist/licenses/AIRI-LICENSE.txt",
+      "bytes": 1075,
+      "sha256": "f334260edf0508041280b534ca9d0abd5a02a9626c1d2e20a556ac4eb72b07f9"
+    },
+    {
+      "file": "dist/licenses/Cubism-Framework-LICENSE.md",
+      "bytes": 2234,
+      "sha256": "7ed849bff1e6499aa7cd882e47d246ddbbe06817c1e84cb974df949488302614"
+    },
+    {
+      "file": "dist/licenses/Live2D-Core-NOTICE.txt",
+      "bytes": 302,
+      "sha256": "9c9ee7cdd4aa608a82ba583bd422a5f3ac3b37f45f9a61781fb068bcee069fb7"
+    },
+    {
+      "file": "dist/licenses/PIXI-LICENSE.txt",
+      "bytes": 1092,
+      "sha256": "5ce7447bc57f7349ffc48338782fbcabe613696e00712b20d66bc58e780f9473"
+    },
+    {
+      "file": "dist/licenses/pixi-live2d-display-LICENSE.txt",
+      "bytes": 1061,
+      "sha256": "8ccace668a041e78ed525d091b0b5daf8b623ff447f912616de535415e4f302f"
+    },
+    {
+      "file": "dist/licenses/three-LICENSE.txt",
+      "bytes": 1081,
+      "sha256": "8b378ebe60e2fe500158cb0ac71cb5e8b7d92953c2abcc63a0eb90499653b5bc"
+    },
+    {
+      "file": "dist/licenses/three-vrm-LICENSE.txt",
+      "bytes": 1072,
+      "sha256": "279ec82987aec7e72ecb9850bb704a87e352d577bc7581454c30f3551a88ea92"
+    },
+    {
+      "file": "dist/licenses/VENDOR-NOTICES.md",
+      "bytes": 3825,
+      "sha256": "3ec94ccd583ecf1b7a78718ab8fb23c93a1a997f17c1e8986fdf8f21228e4c9f"
+    },
+    {
+      "file": "dist/pets/vrm-sample/character.vrm",
+      "bytes": 10776032,
+      "sha256": "12c2b97e95e700783a6a550dc0eee2d7880aeedccef9ae67bc4c5a2f0f2631a2"
+    },
+    {
+      "file": "dist/pets/vrm-sample/LICENSE.txt",
+      "bytes": 1072,
+      "sha256": "279ec82987aec7e72ecb9850bb704a87e352d577bc7581454c30f3551a88ea92"
+    },
+    {
+      "file": "dist/pets/vrm-sample/metadata.json",
+      "bytes": 575,
+      "sha256": "0256d1dd83ef76590cdf7b44fbb6f88aa674f7be501350d3b3ca6dee9ad5162c"
+    },
+    {
+      "file": "dist/pets/vrm-sample/README.md",
+      "bytes": 736,
+      "sha256": "881896ea022839b1d28ae053e208af87c9e5e5862bad409a2fe578209a36463f"
+    },
+    {
+      "file": "dist/vendor/live2d/live2dcubismcore.min.js",
+      "bytes": 207155,
+      "sha256": "25ae938cb4fe282ce189b357bcc97e603d1e1f7ec78bf04150d401c23cdc792f"
+    },
+    {
+      "file": "dist/vendor/live2d/pixi-live2d-cubism4.min.js",
+      "bytes": 119922,
+      "sha256": "af1267e6d52759b245766c578d905bfa025b532d5c3cc727c370957c4409e21b"
+    },
+    {
+      "file": "dist/vendor/live2d/pixi.min.js",
+      "bytes": 456133,
+      "sha256": "9ddba9cd78bc8610a1d445ec939393888be83925c78e40d66d9a17e98450228d"
+    },
+    {
+      "file": "src/main/backend-supervisor.cjs",
+      "bytes": 17694,
+      "sha256": "5183463558f9d4dcd47970a389ad3173a5177273e80471018138a7bc6f8a2807"
+    },
+    {
+      "file": "src/main/bigmodel-rest.cjs",
+      "bytes": 13157,
+      "sha256": "afe825139270f975d81a714fcc055d10c7c69fe59b2509babf7e547cdf7b1914"
+    },
+    {
+      "file": "src/main/chat-orchestrator.cjs",
+      "bytes": 6561,
+      "sha256": "9680fe40a85d959d8df07cfd8160b016e23947c987ab6ad5df379d838e0608fa"
+    },
+    {
+      "file": "src/main/config-store.cjs",
+      "bytes": 3870,
+      "sha256": "ca87ca44e889869c96468552ce2a4f2e8e3c438a06173ef305d9c93f23fd0f38"
+    },
+    {
+      "file": "src/main/data-key.cjs",
+      "bytes": 6961,
+      "sha256": "0d89945e23c3224b90162c5f8eb850dd008ee23dde905097ca064315af2c54be"
+    },
+    {
+      "file": "src/main/gpu-guard.cjs",
+      "bytes": 6191,
+      "sha256": "e9842f85711349fc5554dcebb51f30a45e03619678609a70243a41c72d41dc01"
+    },
+    {
+      "file": "src/main/ipc.cjs",
+      "bytes": 24571,
+      "sha256": "c4bc26b5e43c02d29fddc82e29d964aee8c7d6d3c9e1d2bc63e5f0e592bd8c14"
+    },
+    {
+      "file": "src/main/llm-fallback.cjs",
+      "bytes": 4870,
+      "sha256": "bc48e3ebecefce0b5a95ea77d9a31df98bcee338eda58db7174e96df2433386a"
+    },
+    {
+      "file": "src/main/llm-providers.cjs",
+      "bytes": 6683,
+      "sha256": "a1c66fdd591de19586f288e7855cd204980722caa83335d433681002576056bc"
+    },
+    {
+      "file": "src/main/logger.cjs",
+      "bytes": 1680,
+      "sha256": "1e4ccf88fde4413356270b81a2c9a4c7b56d9803656c4b5146d0e58462c88de1"
+    },
+    {
+      "file": "src/main/main.cjs",
+      "bytes": 50395,
+      "sha256": "ce1a9aecf3eee91601fe1181a0ab22ebb4114a51b1afc8abfe472213db97ccff"
+    },
+    {
+      "file": "src/main/memory-crypto.cjs",
+      "bytes": 2982,
+      "sha256": "052c3cfb356992026c41b6aaf0ce8de9ac1e9731ba91b6753584145f6b81317d"
+    },
+    {
+      "file": "src/main/memory-episode.cjs",
+      "bytes": 10168,
+      "sha256": "5492fea86006109f65bc199b763069ad269e09c2ff082a56be525462c5627980"
+    },
+    {
+      "file": "src/main/memory-policy.cjs",
+      "bytes": 10435,
+      "sha256": "1dc550df74a23c13662a1c26dd671ec4f62344d87234da3a86859d7886aa0fb5"
+    },
+    {
+      "file": "src/main/memory-store.cjs",
+      "bytes": 15365,
+      "sha256": "98fd48477d5bbf8514b072f8889a73728ba455df80efac72a00bb3ad055ea670"
+    },
+    {
+      "file": "src/main/pet-skins.cjs",
+      "bytes": 7517,
+      "sha256": "c4de838b69a6769f8c3b716b0a2575d7e2f852e65bc9fe8b2402b6467e67e0bc"
+    },
+    {
+      "file": "src/main/pipeline-token.cjs",
+      "bytes": 4323,
+      "sha256": "45912d12fc24643d74affaabb611d34d3c680d150427a83a4f6aaa1193ab3723"
+    },
+    {
+      "file": "src/main/realtime-client.cjs",
+      "bytes": 9078,
+      "sha256": "124bdcb391e6aa274c395f06825e2a2ade1d353eb4cc4f529d8c5590daa43420"
+    },
+    {
+      "file": "src/main/reminders.cjs",
+      "bytes": 7011,
+      "sha256": "c452ebc9fb90c49863f2cb10669298588774258a7d7ed8da2f5887647d51f194"
+    },
+    {
+      "file": "src/main/retention.cjs",
+      "bytes": 2640,
+      "sha256": "96d5ed86b8042653a47d18c624163084328c81ef68c2dd73f33ac0136199c7dd"
+    },
+    {
+      "file": "src/main/scan-cache.cjs",
+      "bytes": 1725,
+      "sha256": "01104b2654eb82888ba7cc658b87469ffbde39e34174df10a238b0b3141b7769"
+    },
+    {
+      "file": "src/main/screen-capture.cjs",
+      "bytes": 1169,
+      "sha256": "64bd000e217b6bfd9541735aafc55984ab5b0c26882f15d9d76cdf14afc544ba"
+    },
+    {
+      "file": "src/main/secret-box.cjs",
+      "bytes": 2214,
+      "sha256": "333476a1d4bf5286a9ad241b324175eee99a01e0c2b73f178d1014565246112e"
+    },
+    {
+      "file": "src/main/security.cjs",
+      "bytes": 1378,
+      "sha256": "a4e30318f6ecffc28612015359f4b9216bbcd9764acb71f3099effd766caf628"
+    },
+    {
+      "file": "src/main/system-ctl.cjs",
+      "bytes": 27523,
+      "sha256": "8ab3c14fedb484084eabb2677db936ccb37c341bf26b31be97aaa7810315713d"
+    },
+    {
+      "file": "src/main/task-runner.cjs",
+      "bytes": 34892,
+      "sha256": "af8a94c94028fbed9cdbff8cba075ab23dcce4dd8e91cb9a3c4eb51d57e86c69"
+    },
+    {
+      "file": "src/main/trash-confirm.cjs",
+      "bytes": 818,
+      "sha256": "85745cc3f4ad09c0cebe772d377cc488e07b2716e6613388da0cb3259c071256"
+    },
+    {
+      "file": "src/main/tray.cjs",
+      "bytes": 3909,
+      "sha256": "b5da66ce552c8f794ad15edc3f03dcdf46319cea816181e7c117a865925676c2"
+    },
+    {
+      "file": "src/main/vrm-assets.cjs",
+      "bytes": 5393,
+      "sha256": "fd64920e29e0719a9308c83da611d2c6454b4cb651a56f8026b9cc3a433dab12"
+    },
+    {
+      "file": "src/main/windows.cjs",
+      "bytes": 12118,
+      "sha256": "f19cdc2eda9dba6b6675f9a7cfb9c2b78ce3f2989d6c338333e21a289d2c36e2"
+    },
+    {
+      "file": "src/preload/preload.cjs",
+      "bytes": 4838,
+      "sha256": "f28f32d551cf7dc8c2631ad290cedf32d6544af4eaebc5d6d5b513d5a4bbeaed"
+    }
+  ]
+}

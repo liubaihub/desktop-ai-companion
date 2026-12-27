@@ -23,6 +23,8 @@ from .config import CONFIG
 SR = 16000
 # 段在播放期间起音时,播放停止后需要多少实声才认作用户真话(抗残余回声)
 ACCEPT_AFTER_PLAYOFF = int(SR * 0.25)
+# 单段最长 30 秒。一直有人声时强制切开,避免识别缓冲无限增长。
+MAX_SEG = SR * 30
 
 
 class Ears:
@@ -162,6 +164,15 @@ class Ears:
                     else:
                         self._bargein_run = 0
                         self._voiced_off += self._win
+                    if len(self._seg) >= MAX_SEG:
+                        accept = (not self._playing_at_seg_start) or self._voiced_off >= ACCEPT_AFTER_PLAYOFF
+                        if accept and len(self._seg) >= self._min_speech:
+                            segments.append((self._seg_seq, self._seg))
+                        self._seg = np.zeros(0, np.float32)
+                        self._seg_seq += 1
+                        self._playing_at_seg_start = self._playing
+                        self._voiced_off = 0
+                        self._silence = 0
                     continue
 
                 if not self._in_speech:

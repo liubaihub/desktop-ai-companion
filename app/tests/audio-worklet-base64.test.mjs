@@ -47,3 +47,10 @@ test('含高位字节(0x00/0xFF/0x80)不被符号扩展破坏', () => {
   const data = new Uint8Array([0x00, 0xff, 0x80, 0x7f, 0x01, 0xfe]);
   assert.equal(base64Encode(data, data.length), nodeB64(data, data.length));
 });
+
+test('采集 worklet 直接送出 PCM 字节,不再先编成 base64', async () => {
+  const fs = await import('node:fs');
+  const src = fs.readFileSync(new URL('../src/renderer/voice/audio-io.js', import.meta.url), 'utf8');
+  assert.match(src, /postMessage\(\{\s*pcm:\s*copy\.buffer/);
+  assert.doesNotMatch(src, /postMessage\(\{\s*pcm:\s*base64Encode/);
+});

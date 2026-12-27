@@ -23,7 +23,7 @@
  *   subtitle:partial / chat:assistant-final / session:started / session:stopped
  */
 import { bus, AppState } from '../bus.js';
-import { MicCapture, PcmPlayer } from './audio-io.js';
+import { MicCapture, PcmPlayer, pcmToBase64 } from './audio-io.js';
 import { correctAsr, containsWakeFuzzy, isNoiseTranscript, leadingWakeRemainder } from '../sense/asr-correct.js';
 import { normalizeAwakeSeconds } from './local-pipeline.js';
 import { voiceInstructionHint } from './realtime-voices.js';
@@ -31,6 +31,12 @@ import { voiceInstructionHint } from './realtime-voices.js';
 // 云端链路音频参数。协议仅约定 pcm16;24k 与官方播放示例一致,采样率可用 config.realtime.inputSampleRate 覆盖。
 export const CLOUD_INPUT_SAMPLE_RATE = 24000;
 export const CLOUD_CHUNK_MS = 32;
+const SLEEP_PREROLL_CHUNKS = Math.ceil(800 / CLOUD_CHUNK_MS);
+const SLEEP_BUF_MAX = Math.ceil(30000 / CLOUD_CHUNK_MS);
+
+function cloudAudio(chunk) {
+  return typeof chunk === 'string' ? chunk : pcmToBase64(chunk);
+}
 // 语音路径转写防重窗口:server_vad 已自动应答这段音频,main.js 兜底又交同句文本时直接跳过
 const VOICE_ECHO_WINDOW_MS = 5000;
 
@@ -157,6 +163,8 @@ export class CloudRealtimeSession {
     });
     this._sleepRecording = false; // 睡眠期:能量 VAD 判定正在说话,收集中
     this._sleepBuf = [];          // 睡眠期人声段缓冲(base64 分片)
+    this._sleepPre = [];          // 起音前约 800ms,避免唤醒词开头被切掉
+    this._sleepSent = 0;          // 已成功送出的缓冲片数,失败重试时不重复发送
 
     // ---- 会话配置(主进程注入 persona/记忆/工具表,Key 不过渲染层) ----
     this._instructions = '';
@@ -208,7 +216,13 @@ export class CloudRealtimeSession {
       if (gen !== this._gen) return;
       if (!conn?.ok) {
         this._starting = false;
-        this._fail(conn?.error || '云端语音连接失败');
+        const err = conn?.error || '云端语音连接失败';
+        if (/鉴权|API Key|401|403/.test(err)) {
+          this._fail(err);
+          return;
+        }
+        bus.emit('ui:toast', { kind: 'warn', text: `${err}，网络恢复后会自动重连` });
+        this._armCloudRetry();
         return;
       }
       const cfg = await window.companion.rtSessionConfig().catch(() => null);
@@ -241,6 +255,8 @@ export class CloudRealtimeSession {
       this.mic = mic;
       this._starting = false;
       this.started = true;
+      this._waitingRetry = false;
+      this._bindDeviceChange();
       this._setState(this.awake ? AppState.LISTENING : 'sleeping');
       bus.emit('session:started');
       if (this.sleeping) {
@@ -265,6 +281,12 @@ export class CloudRealtimeSession {
     clearTimeout(this._sessionReadyFallback);
     this._sessionReadyFallback = null;
     this._sleepBuf.length = 0;
+    this._sleepPre.length = 0;
+    this._sleepSent = 0;
+    this._waitingRetry = false;
+    clearTimeout(this._cloudRetry);
+    this._cloudRetry = null;
+    this._unbindDeviceChange();
     try { window.companion.rtClose(); } catch {}
     this.mic?.stop();
     this.mic = null;
@@ -278,6 +300,8 @@ export class CloudRealtimeSession {
     this._asrPartial = '';
     this._sleepRecording = false;
     this._sleepBuf.length = 0;
+    this._sleepPre.length = 0;
+    this._sleepSent = 0;
     this._setState('stopped');
     bus.emit('session:stopped');
   }
@@ -309,8 +333,40 @@ export class CloudRealtimeSession {
     this._off = [offEvt, offSt];
   }
 
+  _armCloudRetry() {
+    this._waitingRetry = true;
+    this._subRt();
+    clearTimeout(this._cloudRetry);
+    this._cloudRetry = setTimeout(() => {
+      this._cloudRetry = null;
+      if (!this.started && !this._starting) this.start();
+    }, 5000);
+  }
+
+  _bindDeviceChange() {
+    if (this._onDeviceChange || typeof navigator === 'undefined' || !navigator.mediaDevices?.addEventListener) return;
+    this._onDeviceChange = () => {
+      if (this.started) this._restartMicSoon();
+    };
+    navigator.mediaDevices.addEventListener('devicechange', this._onDeviceChange);
+  }
+
+  _unbindDeviceChange() {
+    if (!this._onDeviceChange) return;
+    try { navigator.mediaDevices?.removeEventListener('devicechange', this._onDeviceChange); } catch {}
+    this._onDeviceChange = null;
+  }
+
   _onRtStatus({ status, info } = {}) {
-    if (!this.started) return; // 初次连接的 session.update 由 start() 自己发
+    if (!this.started) {
+      if (status === 'connected' && this._waitingRetry && !this._starting) {
+        this._waitingRetry = false;
+        clearTimeout(this._cloudRetry);
+        this._cloudRetry = null;
+        this.start();
+      }
+      return; // 初次连接的 session.update 由 start() 自己发
+    }
     switch (status) {
       case 'connected': {
         // 重连成功(含 30 分钟主动续期):新会话需重放配置,voice 在新会话可重设。
@@ -333,7 +389,9 @@ export class CloudRealtimeSession {
         // 静默:传输层在自动重连,连接状态由面板徽标的状态点呈现,不打扰字幕区
         break;
       case 'error':
-        bus.emit('ui:toast', { kind: 'error', text: `云端语音连接失败:${info?.detail || '请检查网络与 Key'}` });
+        if (info?.reason === 'auth') {
+          bus.emit('ui:toast', { kind: 'error', text: `云端语音连接失败:${info?.detail || '请检查网络与 Key'}` });
+        }
         break;
       default:
         break;
@@ -346,7 +404,7 @@ export class CloudRealtimeSession {
    * 3s 节流避免每次说话都查一遍状态。
    */
   _ensureConnected() {
-    if (typeof window === 'undefined' || !window.companion?.rtState || !this.started || this.sleeping) return;
+    if (typeof window === 'undefined' || !window.companion?.rtState || !this.started) return;
     const now = Date.now();
     if (this._lastEnsureAt && now - this._lastEnsureAt < 3000) return;
     this._lastEnsureAt = now;
@@ -354,7 +412,7 @@ export class CloudRealtimeSession {
       window.companion
         .rtState()
         .then((st) => {
-          if (st?.connected || !this.started || this.sleeping) return;
+          if (st?.connected || !this.started) return;
           return window.companion.rtConnect?.()?.catch(() => {});
         })
         .catch(() => {});
@@ -363,10 +421,10 @@ export class CloudRealtimeSession {
 
   // ================= 会话配置 =================
 
-  _send(event) {
+  async _send(event) {
     try {
-      window.companion.rtSend(event);
-      return true;
+      const ok = await window.companion.rtSend(event);
+      return ok !== false;
     } catch {
       return false;
     }
@@ -555,7 +613,7 @@ export class CloudRealtimeSession {
     const mic = new MicCapture({
       sampleRate: sr,
       chunkMs: CLOUD_CHUNK_MS,
-      onChunk: (b64) => this._onMicChunk(b64),
+      onChunk: (pcm) => this._onMicChunk(pcm),
       audioProc: this.config.voice?.audioProc || {},
       onLevel: () => {},
     });
@@ -569,6 +627,8 @@ export class CloudRealtimeSession {
   _onMicSpeechStart() {
     if (this.sleeping) {
       this._sleepRecording = true;
+      this._sleepBuf = this._sleepPre.slice();
+      this._sleepSent = 0;
       bus.emit('pet:heard'); // 桌宠提亮反馈「听到动静」;其他形态无订阅者,无副作用
       return;
     }
@@ -586,7 +646,7 @@ export class CloudRealtimeSession {
     }, 120);
   }
 
-  _flushSleepBuffer() {
+  async _flushSleepBuffer() {
     if (!this._sleepBuf.length || !this.started) return;
     // 会话未就绪(刚发过 session.update)时不发:此刻 commit 会被服务端拒绝
     if (!this._sessionReady) {
@@ -599,13 +659,12 @@ export class CloudRealtimeSession {
       return;
     }
     const chunks = this._sleepBuf;
-    for (let i = 0; i < chunks.length; i++) {
-      if (chunks[i] && !this._send({ type: 'input_audio_buffer.append', audio: chunks[i] })) {
-        // 断线(撞上空闲踢线重连窗口)时绝不丢语音:退回缓冲,重连后补送。
-        // 旧行为直接丢弃 —— 唤醒词整句蒸发,实测是「唤醒半天不成功」的元凶之一。
-        this._sleepBuf = chunks.slice(i);
+    for (let i = this._sleepSent; i < chunks.length; i++) {
+      if (chunks[i] && !(await this._send({ type: 'input_audio_buffer.append', audio: cloudAudio(chunks[i]) }))) {
+        // 断线时保留尚未送出的语音,重连后从断点补送
+        this._sleepSent = i;
         if (!this._flushRetry) {
-          window.companion.diagNote?.({ ev: 'sleep_drop', len: this._sleepBuf.length });
+          window.companion.diagNote?.({ ev: 'sleep_drop', len: chunks.length - i });
           this._flushRetry = setTimeout(() => {
             this._flushRetry = null;
             this._flushSleepBuffer();
@@ -613,21 +672,37 @@ export class CloudRealtimeSession {
         }
         return;
       }
+      this._sleepSent = i + 1;
     }
-    this._sleepBuf = [];
-    if (this._send({ type: 'input_audio_buffer.commit' })) {
+    if (await this._send({ type: 'input_audio_buffer.commit' })) {
+      this._sleepBuf = [];
+      this._sleepSent = 0;
       clearTimeout(this._flushRetry);
       this._flushRetry = null;
+    } else if (!this._flushRetry) {
+      this._flushRetry = setTimeout(() => {
+        this._flushRetry = null;
+        this._flushSleepBuffer();
+      }, 800);
     }
   }
 
-  _onMicChunk(b64) {
-    if (!b64 || !this.started) return;
+  _onMicChunk(pcm) {
+    if (!pcm || !this.started) return;
     if (this.sleeping) {
-      if (this._sleepRecording) this._sleepBuf.push(b64);
+      this._sleepPre.push(pcm);
+      if (this._sleepPre.length > SLEEP_PREROLL_CHUNKS) this._sleepPre.shift();
+      if (this._sleepRecording) {
+        this._sleepBuf.push(pcm);
+        if (this._sleepBuf.length > SLEEP_BUF_MAX) {
+          const drop = this._sleepBuf.length - SLEEP_BUF_MAX;
+          this._sleepBuf.splice(0, drop);
+          this._sleepSent = Math.max(0, this._sleepSent - drop);
+        }
+      }
       return; // 睡眠期静音:零上传
     }
-    this._send({ type: 'input_audio_buffer.append', audio: b64 });
+    this._send({ type: 'input_audio_buffer.append', audio: cloudAudio(pcm) });
   }
 
   // ================= 云端事件 =================
@@ -989,7 +1064,9 @@ export class CloudRealtimeSession {
     if (this._toolInFlight || this._pendingCalls.length || this._activeResponse || this.player.playing) return;
     this._responseAfterTools = false;
     this._activeResponse = true;
-    if (!this._send({ type: 'response.create' })) this._activeResponse = false;
+    this._send({ type: 'response.create' }).then((ok) => {
+      if (!ok) this._activeResponse = false;
+    });
   }
 
   // ================= 延迟埋点(与本地 [latency] 日志同口径) =================

@@ -18,6 +18,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const net = require('node:net');
 const { spawn, execFile, spawnSync } = require('node:child_process');
+const { WebSocket } = require('ws');
 
 const DEFAULT_PORT = 8797;
 const DEFAULT_HOST = '127.0.0.1';
@@ -34,6 +35,37 @@ const MODULE_ENTRY = ['-m', 'app.server_v2'];
  * @param {string} [ctx.userDataPath] app.getPath('userData')
  * @param {string} [ctx.appPath] app.getAppPath()(开发版项目根或 asar)
  */
+/** 端口开着不等于就是本应用的语音后端。连上后必须收到 protocol 2 的 hello。 */
+function probeBackendIdentity({ host = DEFAULT_HOST, port = DEFAULT_PORT, token = '', timeoutMs = 2000 } = {}) {
+  return new Promise((resolve) => {
+    const query = token ? `?token=${encodeURIComponent(token)}` : '';
+    let sock;
+    try {
+      sock = new WebSocket(`ws://${host}:${port}/${query}`);
+    } catch {
+      resolve(false);
+      return;
+    }
+    let settled = false;
+    const finish = (ok) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      try { sock.close(); } catch {}
+      resolve(ok);
+    };
+    const timer = setTimeout(() => finish(false), timeoutMs);
+    sock.on('message', (data) => {
+      try {
+        const msg = JSON.parse(String(data));
+        if (msg?.type === 'hello' && msg.protocol === 2) finish(true);
+      } catch {}
+    });
+    sock.on('error', () => finish(false));
+    sock.on('close', () => finish(false));
+  });
+}
+
 function backendCandidates(ctx = {}) {
   const out = [];
   const push = (p) => {
@@ -116,6 +148,7 @@ class BackendSupervisor {
     this.maxRestarts = opts.maxRestarts ?? 6;
     // 端口探活可注入(默认用真实实现),便于单测模拟"迟迟不监听"的死区场景
     this._isPortOpen = opts.isPortOpen || isPortOpen;
+    this._probeIdentity = opts.probeIdentity || probeBackendIdentity;
     this._spawnProcess = opts.spawnProcess || spawn;
     // 就绪轮询节奏(可注入便于单测):常规 / 超时后降频 / 首探
     this.pollMs = opts.pollMs ?? 500;
@@ -177,6 +210,19 @@ class BackendSupervisor {
       return { ok: false, status: this.status, reason: 'start-cancelled' };
     }
     if (portOpen) {
+      const identified = await this._probeIdentity({
+        host: this.host,
+        port: this.port,
+        token: ctx?.token || '',
+      });
+      if (this.intentionalStop || lifecycleVersion !== this._lifecycleVersion) {
+        return { ok: false, status: this.status, reason: 'start-cancelled' };
+      }
+      if (!identified) {
+        this.log('error', `[backend] :${this.port} 已被占用,但不是本应用的语音后端`);
+        this._setStatus('error', { reason: 'identity-mismatch' });
+        return { ok: false, status: 'error', reason: 'identity-mismatch' };
+      }
       this.log('info', `[backend] :${this.port} 已在监听,复用现有服务`);
       this._setStatus('ready', { external: true });
       return { ok: true, status: 'ready', external: true };
@@ -380,6 +426,7 @@ module.exports = {
   resolveBackend,
   findBackend,
   isPortOpen,
+  probeBackendIdentity,
   backoffMs,
   DEFAULT_PORT,
   READY_MARKER,

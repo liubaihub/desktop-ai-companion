@@ -15,13 +15,14 @@
 
 const fsp = require('node:fs/promises');
 const path = require('node:path');
-// Electron 仅在桌面运行时可用；纯逻辑测试/CI 无 Electron 二进制时容错加载，
- // 依赖 app/shell 的功能在调用时才需要它（userDirs 已做 try/catch）。
-let app, shell, desktopCapturer, screen;
-try { ({ app, shell, desktopCapturer, screen } = require('electron')); } catch { app = shell = desktopCapturer = screen = undefined; }
+const { app, shell, desktopCapturer, screen } = require('electron');
 const sysctl = require('./system-ctl.cjs');
 const { createScanCache } = require('./scan-cache.cjs');
 const { pruneDir } = require('./retention.cjs');
+const { createTrashConfirm } = require('./trash-confirm.cjs');
+const { isUncPath } = require('./security.cjs');
+
+const trashConfirm = createTrashConfirm();
 
 const SKIP_DIR = new Set(['$recycle.bin', 'system volume information', 'node_modules', '.git']);
 const SYSTEM_KEYWORDS = ['windows', 'system32', 'program files', 'programdata', 'pagefile'];
@@ -264,10 +265,10 @@ function weatherZh(descEn, descZh) {
   return '';
 }
 
-async function doWeather(city) {
+async function doWeatherWttr(city, fetchImpl = fetch) {
   const where = city || '';
   const url = `https://wttr.in/${encodeURIComponent(where)}?format=j1&lang=zh`;
-  const res = await fetch(url, { signal: AbortSignal.timeout(9000) });
+  const res = await fetchImpl(url, { signal: AbortSignal.timeout(9000) });
   if (!res.ok) throw new Error(`wttr.in ${res.status}`);
   const data = await res.json();
   const cur = data?.current_condition?.[0];
@@ -277,6 +278,75 @@ async function doWeather(city) {
   const place = city ? `${city}` : '本地';
   const head = desc ? `今天${place}${desc}` : `今天${place}的天气`;
   return `${head},气温${cur.temp_C}度,体感${cur.FeelsLikeC}度,今天${today.mintempC}到${today.maxtempC}度,湿度百分之${cur.humidity}。`;
+}
+
+/** Open-Meteo WMO 天气代码转中文;认不出返回空串,避免 TTS 念数字。 */
+function weatherCodeZh(code) {
+  const n = Number(code);
+  if (!Number.isFinite(n)) return '';
+  if (n === 0) return '晴';
+  if (n === 1) return '大部晴朗';
+  if (n === 2) return '多云';
+  if (n === 3) return '阴';
+  if (n === 45 || n === 48) return '雾';
+  if (n >= 51 && n <= 57) return '毛毛雨';
+  if (n === 61 || n === 66 || n === 80) return '小雨';
+  if (n === 63 || n === 81) return '中雨';
+  if (n === 65 || n === 67 || n === 82) return '大雨';
+  if (n >= 71 && n <= 77) return '雪';
+  if (n === 85 || n === 86) return '阵雪';
+  if (n >= 95 && n <= 99) return '雷阵雨';
+  return '';
+}
+
+async function doWeatherOpenMeteo(city, fetchImpl = fetch) {
+  const name = String(city || '').trim();
+  if (!name) throw new Error('没有城市,无法用备用天气源');
+  const geoUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=1&language=zh`;
+  const geoRes = await fetchImpl(geoUrl, { signal: AbortSignal.timeout(8000) });
+  if (!geoRes.ok) throw new Error(`open-meteo geocode ${geoRes.status}`);
+  const geo = await geoRes.json();
+  const hit = geo?.results?.[0];
+  if (!hit || !Number.isFinite(Number(hit.latitude)) || !Number.isFinite(Number(hit.longitude))) {
+    throw new Error('备用天气源找不到这个城市');
+  }
+  const fcUrl = `https://api.open-meteo.com/v1/forecast?latitude=${hit.latitude}&longitude=${hit.longitude}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1`;
+  const fcRes = await fetchImpl(fcUrl, { signal: AbortSignal.timeout(12000) });
+  if (!fcRes.ok) throw new Error(`open-meteo forecast ${fcRes.status}`);
+  const data = await fcRes.json();
+  const cur = data?.current;
+  if (!cur) throw new Error('备用天气数据为空');
+  const desc = weatherCodeZh(cur.weather_code);
+  const place = name;
+  const head = desc ? `今天${place}${desc}` : `今天${place}的天气`;
+  const min = data?.daily?.temperature_2m_min?.[0];
+  const max = data?.daily?.temperature_2m_max?.[0];
+  return `${head},气温${Math.round(cur.temperature_2m)}度,体感${Math.round(cur.apparent_temperature)}度,今天${Math.round(min)}到${Math.round(max)}度,湿度百分之${Math.round(cur.relative_humidity_2m)}。`;
+}
+
+/** 本机实测 wttr 更快,作主源;失败再走 Open-Meteo。 */
+async function lookupWeather(city, { fetchImpl = fetch } = {}) {
+  const errors = [];
+  try {
+    return await doWeatherWttr(city, fetchImpl);
+  } catch (err) {
+    errors.push(err.message || String(err));
+  }
+  try {
+    return await doWeatherOpenMeteo(city, fetchImpl);
+  } catch (err) {
+    errors.push(err.message || String(err));
+  }
+  throw new Error(errors.join('; '));
+}
+
+async function runWeatherTask(city, { fetchImpl = fetch } = {}) {
+  try {
+    const spoken = await lookupWeather(city, { fetchImpl });
+    return { ok: true, spoken };
+  } catch (err) {
+    return { ok: false, spoken: '天气服务暂时没响应,稍后再试试。', detail: err.message };
+  }
 }
 
 async function doScreenshot() {
@@ -312,7 +382,7 @@ function timeSpoken() {
 }
 
 /** 解析并执行任务。ctx: { weatherCity, reminders } 由主进程注入 */
-async function runTask({ type, target, value, note, delayMinutes, at } = {}, ctx = {}) {
+async function runTask({ type, target, value, note, delayMinutes, at, repeat, all, token } = {}, ctx = {}) {
   target = String(target || '').trim();
 
   if (!type) return { ok: false, spoken: '没听清要操作什么。' };
@@ -352,6 +422,9 @@ async function runTask({ type, target, value, note, delayMinutes, at } = {}, ctx
       }
     }
     // 绝对路径兜底(挡掉系统目录,避免误开系统程序;白名单行为与删除一致)
+    if (isUncPath(target)) {
+      return { ok: false, spoken: '网络路径我就不打开了,换一个本机文件吧。' };
+    }
     if (/[\\/]/.test(target) && (await exists(target))) {
       const low = target.toLowerCase().replace(/\s/g, '');
       if (SYSTEM_KEYWORDS.some((k) => low.includes(k.replace(/\s/g, '')))) {
@@ -463,13 +536,29 @@ async function runTask({ type, target, value, note, delayMinutes, at } = {}, ctx
     if (!hit || hit.score < 400) {
       return { ok: false, spoken: `没找到「${target.slice(0, 12)}」相关的文件。` };
     }
+    if (isUncPath(hit.path)) {
+      return { ok: false, spoken: '网络路径上的文件我就不删了。' };
+    }
+    const folder = path.basename(path.dirname(hit.path)) || '那个文件夹';
+    const token = trashConfirm.issue({ path: hit.path, name: hit.name, folder });
+    return {
+      ok: false,
+      needConfirm: true,
+      token,
+      spoken: `要把「${hit.name}」（在${folder}）移进回收站吗？说「确认」我就移，说「取消」或不理我就当没这回事。`,
+    };
+  }
+
+  if (type === 'trash_confirm') {
+    const hit = trashConfirm.take(token);
+    if (!hit) return { ok: false, spoken: '这次删除已经过期了,要删的话请再说一次文件名。' };
+    if (isUncPath(hit.path)) return { ok: false, spoken: '网络路径上的文件我就不删了。' };
     try {
       await shell.trashItem(hit.path);
-      scanCache.invalidate(); // 文件已变动,清缓存让下次查询重新扫描
+      scanCache.invalidate();
       return {
         ok: true,
         spoken: `已把「${hit.name}」移进回收站了,反悔的话可以去恢复。`,
-        detail: hit.path,
       };
     } catch (err) {
       return { ok: false, spoken: '删除失败了,它可能正被占用。', detail: err.message };
@@ -569,6 +658,7 @@ async function runTask({ type, target, value, note, delayMinutes, at } = {}, ctx
   }
   if (type === 'close_window') {
     const r = await sysctl.closeForegroundWindow();
+    if (r.error === 'SELF') return { ok: false, spoken: '当前窗口是桌面伴侣自己,我不会关掉它。' };
     return r.ok ? { ok: true, spoken: '好的,已关闭当前窗口。' } : { ok: false, spoken: '关闭窗口没成功。', detail: r.error };
   }
   if (type === 'switch_window') {
@@ -605,18 +695,7 @@ async function runTask({ type, target, value, note, delayMinutes, at } = {}, ctx
   }
   if (type === 'weather') {
     const city = target || ctx.weatherCity || '';
-    try {
-      const spoken = await doWeather(city);
-      return { ok: true, spoken };
-    } catch (err) {
-      // 天气接口失败:兜底打开天气搜索
-      try {
-        await shell.openExternal(`https://www.baidu.com/s?wd=${encodeURIComponent((city || '') + '天气')}`);
-        return { ok: true, spoken: '天气服务暂时没响应,我帮你打开了天气页面。', detail: err.message };
-      } catch {
-        return { ok: false, spoken: '天气查询失败了,稍后再试试?', detail: err.message };
-      }
-    }
+    return runWeatherTask(city);
   }
 
   // ---- 定时提醒 / 待办 ----
@@ -627,8 +706,14 @@ async function runTask({ type, target, value, note, delayMinutes, at } = {}, ctx
       note,
       ...(typeof delayMinutes === 'number' ? { minutes: delayMinutes } : {}),
       ...(at ? { at } : {}),
+      ...(repeat ? { repeat } : {}),
     });
     return r.ok ? { ok: true, spoken: r.spoken } : { ok: false, spoken: r.spoken || '提醒设置失败。' };
+  }
+  if (type === 'reminder_cancel') {
+    const R = ctx.reminders;
+    if (!R?.cancel) return { ok: false, spoken: '提醒功能暂不可用。' };
+    return R.cancel({ all: all === true });
   }
   if (type === 'reminder_list') {
     const R = ctx.reminders;
@@ -668,10 +753,16 @@ function createDeduper(runFn, { ttlMs = 4000, maxEntries = 64, now = () => Date.
       intent?.at ? JSON.stringify(intent.at) : '',
       String(intent?.delayMinutes ?? ''),
     ].join('|');
+    const source = String(ctx?.source || 'local');
     const hit = recent.get(sig);
-    if (hit && t - hit.at < ttlMs) return { ...hit.res, deduped: true };
-    const res = await runFn(intent || {}, ctx || {});
-    recent.set(sig, { at: t, res });
+    if (hit && t - hit.at < ttlMs && hit.source !== source) {
+      const res = hit.promise ? await hit.promise : hit.res;
+      return { ...res, deduped: true };
+    }
+    const promise = Promise.resolve().then(() => runFn(intent || {}, ctx || {}));
+    recent.set(sig, { at: t, source, promise });
+    const res = await promise;
+    recent.set(sig, { at: now(), source, res });
     if (recent.size > maxEntries) {
       for (const [k, v] of recent) {
         if (t - v.at >= ttlMs) recent.delete(k);
@@ -700,4 +791,8 @@ module.exports = {
   userDirs,
   SYSTEM_KEYWORDS,
   weatherZh,
+  weatherCodeZh,
+  lookupWeather,
+  runWeatherTask,
+  isUncPath,
 };

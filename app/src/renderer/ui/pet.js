@@ -183,6 +183,17 @@ export class Pet {
     this._fit();
   }
 
+  /** 清晰度变化直接改渲染分辨率,不重载模型。 */
+  setQuality(quality = {}) {
+    const ratio = Math.min(2, Math.max(1, Number(quality.pixelRatio) || 1.5));
+    if (!this.app?.renderer) return;
+    this.app.renderer.resolution = Math.min(window.devicePixelRatio || 1, ratio);
+    const w = this.el.clientWidth;
+    const h = this.el.clientHeight;
+    if (w > 0 && h > 0) this.app.renderer.resize(w, h);
+    this._fit();
+  }
+
   /** 动态帧率的"活跃"标记:此后一段时间跑 30fps */
   _markActive(ms = 3000) {
     this._activeUntil = Date.now() + ms;
@@ -223,6 +234,20 @@ export class Pet {
       this._idleTimer = setTimeout(loop, 15000 + Math.floor(Math.random() * 15000));
     };
     this._idleTimer = setTimeout(loop, 6000);
+  }
+
+  /** 点在模型包围盒内才算点到角色,透明边距留给桌面。 */
+  hit(x, y) {
+    if (!this.model || !this.el) return null;
+    const view = this.app?.view || this.el;
+    const rect = view.getBoundingClientRect();
+    let box;
+    try { box = this.model.getBounds(); } catch { return null; }
+    if (!box) return null;
+    const left = rect.left + box.x;
+    const top = rect.top + box.y;
+    if (x >= left && x <= left + box.width && y >= top && y <= top + box.height) return 'body';
+    return null;
   }
 
   /** 渲染暂停/恢复:面板展开(桌宠隐藏)或窗口隐藏时停掉 30fps 循环省 CPU/GPU */

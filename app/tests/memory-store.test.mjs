@@ -276,6 +276,31 @@ test('store: 损坏的 JSON 不清空、不抛错', () => {
   const store = createMemoryStore({ dataFile: () => file, config: {} });
   assert.doesNotThrow(() => store.load());
   assert.deepEqual(store.state.history, []);
+  const broken = fs.readdirSync(path.dirname(file)).filter((name) => name.startsWith(path.basename(file) + '.bak-'));
+  assert.ok(broken.length >= 1);
+  try { fs.unlinkSync(file); } catch {}
+  for (const name of broken) try { fs.unlinkSync(path.join(path.dirname(file), name)); } catch {}
+});
+
+test('store: 损坏文件会从上一份备份恢复', () => {
+  const file = tmpFile('restore');
+  fs.writeFileSync(`${file}.bak`, JSON.stringify({ facts: [{ text: '还在', ts: now, source: 'user' }], history: [], episodes: [], reminders: [] }), 'utf8');
+  fs.writeFileSync(file, '{ 坏了', 'utf8');
+  const store = createMemoryStore({ dataFile: () => file, config: {} });
+  store.load();
+  assert.equal(store.state.facts[0].text, '还在');
+  try { fs.unlinkSync(file); } catch {}
+  try { fs.unlinkSync(`${file}.bak`); } catch {}
+});
+
+test('store: 更具体的事实会更新旧事实', () => {
+  const { store, file } = makeStore('fact-detail');
+  store.load();
+  store.addFact('我喜欢猫');
+  const updated = store.addFact('我喜欢猫,但是对猫毛过敏');
+  assert.equal(updated.added, true);
+  assert.equal(store.state.facts.length, 1);
+  assert.equal(store.state.facts[0].text, '我喜欢猫,但是对猫毛过敏');
   try { fs.unlinkSync(file); } catch {}
 });
 
@@ -322,6 +347,37 @@ test('store: 解密失败 -> 备份原文件 + 回退空数组(绝不静默丢�
   assert.deepEqual(store2.state.episodes, []);
   const bak = fs.readdirSync(os.tmpdir()).filter((n) => n.startsWith(`mem-store-test-dec-fail-${process.pid}.json.bak-`));
   assert.ok(bak.length >= 1, '原文件必须已备份');
+  for (const n of bak) fs.unlinkSync(path.join(os.tmpdir(), n));
+  try { fs.unlinkSync(file); } catch {}
+});
+
+test('store: 旧 enc:v1 记忆加载后改写成新密文(并备份)', () => {
+  const file = tmpFile('legacy-v1');
+  try { fs.unlinkSync(file); } catch {}
+  const hist = [{ role: 'user', content: '旧密文对话', ts: now }];
+  fs.writeFileSync(file, JSON.stringify({
+    history: `${SECRET_PREFIX}k1:${JSON.stringify(hist)}`,
+    episodes: `${SECRET_PREFIX}k1:${JSON.stringify([])}`,
+    facts: [],
+  }), 'utf8');
+  const crypto = {
+    isAvailable: () => true,
+    lockHistory: (arr) => (Array.isArray(arr) ? `enc:v2:k1:${JSON.stringify(arr)}` : arr),
+    unlockHistory: (v) => {
+      if (typeof v !== 'string') return v;
+      if (v.startsWith('enc:v2:k1:')) return JSON.parse(v.slice('enc:v2:k1:'.length));
+      if (v.startsWith(`${SECRET_PREFIX}k1:`)) return JSON.parse(v.slice(`${SECRET_PREFIX}k1:`.length));
+      if (v.startsWith('enc:v1:') || v.startsWith('enc:v2:')) return null;
+      return v;
+    },
+  };
+  const store = createMemoryStore({ dataFile: () => file, crypto, config: {} });
+  store.load();
+  const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
+  assert.ok(String(raw.history).startsWith('enc:v2:'), '旧密文应改写成 enc:v2');
+  assert.equal(store.state.history[0].content, '旧密文对话');
+  const bak = fs.readdirSync(os.tmpdir()).filter((n) => n.startsWith(`mem-store-test-legacy-v1-${process.pid}.json.bak-`));
+  assert.ok(bak.length >= 1, '迁移前必须备份');
   for (const n of bak) fs.unlinkSync(path.join(os.tmpdir(), n));
   try { fs.unlinkSync(file); } catch {}
 });

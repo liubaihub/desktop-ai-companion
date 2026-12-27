@@ -1,0 +1,6 @@
+﻿# 2026-12-26 从本机 backend/.venv 记录的可用版本。
+# 安装仍以 requirements.txt 为准；此文件只固定当时验证过的版本。
+numpy==1.26.4
+sherpa-onnx==1.13.7
+sherpa-onnx-core==1.13.7
+websockets==12.0

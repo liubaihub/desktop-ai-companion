@@ -1,6 +1,6 @@
 'use strict';
 /**
- * AI 语音助手 - Electron 主进程入口
+ * AI 桌面伴侣 - Electron 主进程入口
  *
  * 职责:
  * 1. 悬浮球透明无边框置顶小窗(尺寸/位置由渲染层通过 IPC 调整)
@@ -13,7 +13,7 @@
 const path = require('node:path');
 const fs = require('node:fs');
 const { pathToFileURL } = require('node:url');
-const { app, BrowserWindow, ipcMain, protocol, net, session, screen, Notification, safeStorage, dialog, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, protocol, net, session, screen, Notification, safeStorage, dialog, shell, powerMonitor } = require('electron');
 
 const { createTray } = require('./tray.cjs');
 const { capturePrimaryScreen } = require('./screen-capture.cjs');
@@ -23,6 +23,7 @@ const { createLlmChain } = require('./llm-fallback.cjs');
 const { buildChain, buildVisionProvider } = require('./llm-providers.cjs');
 const { createSecretBox, isEncryptedValue } = require('./secret-box.cjs');
 const { createMemoryCrypto } = require('./memory-crypto.cjs');
+const { createDataKeyRuntime, collectLegacyFromFile, backupLegacyFile, PREFIX_V2 } = require('./data-key.cjs');
 const { createMemoryStore } = require('./memory-store.cjs');
 const {
   selectEpisodes,
@@ -34,11 +35,36 @@ const {
 const { resolveEffectiveToken } = require('./pipeline-token.cjs');
 const { BackendSupervisor } = require('./backend-supervisor.cjs');
 const { runTask, createDeduper, intentCategory } = require('./task-runner.cjs');
+const { sanitizePatch, atomicWriteJson } = require('./config-store.cjs');
+const { isAllowedAppUrl, isTrustedSender } = require('./security.cjs');
 // task:run(本地正则/文字通道) 与 rt:tool-run(云端 function_call) 共用:同签名意图 4s 内只真执行一次
 const runTaskDeduped = createDeduper(runTask);
 const sysctl = require('./system-ctl.cjs');
 const petSkins = require('./pet-skins.cjs');
 const { importVrmFile } = require('./vrm-assets.cjs');
+const windows = require('./windows.cjs');
+const {
+  sendToRenderer,
+  clampToBounds,
+  createWindow,
+  createSubtitleWindow,
+  positionSubtitle,
+  recoverWindowToVisibleDisplay,
+  startFullscreenWatch,
+  stopFullscreenWatch,
+  minimizeToTray,
+} = windows;
+const chatOrchestrator = require('./chat-orchestrator.cjs');
+const {
+  initChatOrchestrator,
+  activeChats,
+  nextChatId,
+  resolveProviderChain,
+  resolveOpenViaLLM,
+  buildChatMessages,
+  abortChat,
+  llmToolToIntent,
+} = chatOrchestrator;
 
 // ---------- 云端迟到 function_call 的类别级抑制 ----------
 // 实测:本地快速通道立即执行后,云端模型的 function_call 可能晚 ~9s 才到,且参数可能带
@@ -60,103 +86,21 @@ const {
 const IS_DEV = !!process.env.VITE_DEV_SERVER_URL;
 const DIST_DIR = path.join(__dirname, '..', '..', 'dist');
 
-// ---------- GPU 崩溃自降级(双击图标也能在受限机器上启动) ----------
-// 部分机器(GPU 驱动异常 / 沙箱被企业策略拦截)GPU 子进程会连续崩溃,最终
-// "GPU process isn't usable" FATAL 闪退。策略:
-//   - userData/gpu-safe-mode.flag 存在(或显式 COMPANION_SAFE_FLAGS=1)→ 直接以
-//     no-sandbox + disable-gpu 软件渲染启动;
-//   - 否则正常启动,但在启动窗口(20s)内一旦观测到 GPU 进程崩溃,立即落标记并
-//     app.relaunch() 自重启降级一次。正常机器永不触发,零副作用。
 // Explicit isolated profile for acceptance runs; never reads the normal user's keys or memory.
 const TEST_PROFILE = process.env.COMPANION_TEST_PROFILE;
 const COMPANION_DIR = () => TEST_PROFILE ? path.resolve(TEST_PROFILE) : path.join(app.getPath('appData'), 'ai-desktop-companion');
-const SAFE_FLAG_FILE = () => path.join(COMPANION_DIR(), 'gpu-safe-mode.flag');
-// 启动哨兵:记录"本次启动是否已稳定存活"。若上次启动写了 started 却没来得及写
-// stable(进程在窗口就绪后 6s 内崩溃 / FATAL),下次双击即可判定本机启动早期会死,
-// 自动持久化进入软件渲染兼容模式 —— 不依赖崩溃事件的派发时机。
-const RUN_SENTINEL_FILE = () => path.join(COMPANION_DIR(), 'run-sentinel.json');
-const STABLE_DELAY_MS = 6000;
-let stableTimer = null;
-
-function readSentinel() {
-  try { return JSON.parse(fs.readFileSync(RUN_SENTINEL_FILE(), 'utf8')); } catch { return null; }
-}
-function writeSentinel(obj) {
-  try { fs.writeFileSync(RUN_SENTINEL_FILE(), JSON.stringify(obj), 'utf8'); } catch {}
-}
-function armStableSentinel() {
-  if (stableTimer) clearTimeout(stableTimer);
-  // 两种模式都标记:窗口已创建且 6s 未崩即视为本次启动健康(兼容模式是"健康的软件渲染")。
-  stableTimer = setTimeout(() => writeSentinel({ startedAt: bootStartedAt, stable: true }), STABLE_DELAY_MS);
-}
-// 上一次启动在"稳定窗口"内异常消失(典型即 GPU FATAL),且是几分钟内的新鲜记录。
-function previousDiedEarly() {
-  const s = readSentinel();
-  if (!s || s.stable === true || !s.startedAt) return false;
-  const ageMin = (Date.now() - s.startedAt) / 60000;
-  return ageMin >= 0 && ageMin < 10;
-}
-
-const bootStartedAt = Date.now();
-let gpuSafeMode = process.env.COMPANION_SAFE_FLAGS === '1';
-if (!gpuSafeMode) {
-  try {
-    if (fs.existsSync(SAFE_FLAG_FILE())) {
-      const content = fs.readFileSync(SAFE_FLAG_FILE(), 'utf8');
-      if (content.includes('[auto]')) {
-        // 0.9 起:历史版本自动写入的降级标记只信一次 —— 自动清除,给 GPU 再试一次。
-        // 缘由:一次 0.2.x 时代的早期崩溃留下标记,让应用 15 天来一直禁 GPU 软件渲染,
-        // 桌宠 Live2D 上线后变成 30fps 纯 CPU 光栅化(CPU 占用居高不下)。
-        // 真有 GPU 问题:启动哨兵 6s 内观测到崩溃会再降级(写不带 [auto] 的持久标记),自愈闭环不变。
-        fs.unlinkSync(SAFE_FLAG_FILE());
-        console.error('[gpu] 自动降级标记已过期,清除后按 GPU 模式启动(若再崩会自动持久降级)。');
-      } else {
-        gpuSafeMode = true;
-      }
-    }
-  } catch {}
-}
-// 第二层:即便没有持久标记,上一次启动早期崩过 → 本次直接降级并落持久标记。
-if (!gpuSafeMode && previousDiedEarly()) {
-  gpuSafeMode = true;
-  try { fs.writeFileSync(SAFE_FLAG_FILE(), new Date().toISOString() + '\nprevious launch died before stable\n', 'utf8'); } catch {}
-  console.error('[gpu] 检测到上次启动在稳定前退出,本次自动切换软件渲染兼容模式。');
-}
-// 非安全模式:埋下哨兵,并监听 GPU 崩溃(即时降级;事件派发得到时生效,派发不到由哨兵兜底)。
-if (!gpuSafeMode) {
-  writeSentinel({ startedAt: bootStartedAt, stable: false });
-  const engageSafeModeAndRelaunch = (reason) => {
-    if (globalThis.__gpuSafeEngaged) return;
-    globalThis.__gpuSafeEngaged = true;
-    console.error('[gpu] 启动期 GPU 不可用(', reason, '),落兼容标记并以软件渲染自重启。');
-    // 不带 [auto]:持久降级标记,下次启动直接尊重(0.9 起 [auto] 标记会被自动清除,
-    // 若降级标记也带 [auto] 会在真坏 GPU 的机器上无限"清→崩→清"循环)
-    try { fs.writeFileSync(SAFE_FLAG_FILE(), new Date().toISOString() + '\n' + reason + '\n', 'utf8'); } catch {}
-    try { app.relaunch(); } catch {}
-    try { app.exit(0); } catch { try { app.quit(); } catch {} }
-  };
-  const onGone = (details) => {
-    const type = String((details && details.type) || '');
-    const reason = String((details && details.reason) || '');
-    const isGpu = /GPU/i.test(type);
-    const isFatalKind = ['crashed', 'abnormal-exit', 'launch-failed', 'oom'].includes(reason);
-    if (!isGpu || !isFatalKind || globalThis.__quitting) return;
-    engageSafeModeAndRelaunch('child-process-gone:' + reason);
-  };
-  app.on('child-process-gone', (_e, details) => onGone(details));
-  // 旧版事件名(部分 Electron 版本对启动早期 GPU FATAL 只发这个)
-  app.on('gpu-process-crashed', (_e, killed) =>
-    engageSafeModeAndRelaunch('gpu-process-crashed:' + (killed ? 'killed' : 'crashed')));
-  app.on('render-process-gone', (_e, details) => {
-    if (details && /GPU/i.test(String(details.reason || ''))) {
-      engageSafeModeAndRelaunch('render-gone:' + details.reason);
-    }
-  });
-}
-if (gpuSafeMode) {
-  app.commandLine.appendSwitch('no-sandbox');
-  app.commandLine.appendSwitch('disable-gpu');
-}
+const { createGpuGuard } = require('./gpu-guard.cjs');
+const gpuGuard = createGpuGuard({ app, companionDir: COMPANION_DIR });
+const {
+  bootStartedAt,
+  armStableSentinel,
+  writeSentinel,
+  clearStableTimer,
+  SAFE_FLAG_FILE,
+  RUN_SENTINEL_FILE,
+} = gpuGuard;
+const gpuSafeMode = gpuGuard.gpuSafeMode;
+const gpuSafeLevel = gpuGuard.gpuSafeLevel;
 
 // 免手势启动:面板已不再提供「开始」按钮,会话在启动时自动开始,此时并没有用户的点击手势,
 // Chromium 默认会挂起 AudioContext 导致 TTS 无声。麦克风授权另有
@@ -309,11 +253,20 @@ function loadConfig() {
       saveConfig(config);
       console.error('[config] 已升级出厂人设提示词(自定义过的不受影响)');
     }
-    // 密文字段解密进内存;若发现明文密钥且加密可用,立即加密重写(一次性迁移)
-    unlockSecrets(config);
-    if (hasPlaintextSecrets(config) && secretBox?.isAvailable()) {
+    // 密文字段解密进内存;磁盘上仍是明文或旧 enc:v1 时,立即按新格式重写。
+    // 必须看磁盘原文:解密后内存里本来就是明文,不能拿内存判断要不要迁移。
+    const hadLegacySecrets = SECRET_PATHS.some((p) => {
+      const v = cfgGetPath(userCfg, p);
+      return typeof v === 'string' && v.startsWith('enc:v1:');
+    });
+    const hadPlainSecrets = SECRET_PATHS.some((p) => {
+      const v = cfgGetPath(userCfg, p);
+      return typeof v === 'string' && v && !isEncryptedValue(v);
+    });
+    const unlockFailed = unlockSecrets(config);
+    if (!unlockFailed && secretBox?.isAvailable() && (hadPlainSecrets || hadLegacySecrets)) {
       saveConfig(config);
-      console.error('[config] 已将明文密钥加密落盘(safeStorage)');
+      console.error(hadLegacySecrets ? '[config] 已将旧密文密钥迁移为新格式' : '[config] 已将明文密钥加密落盘(safeStorage)');
     }
   } catch (err) {
     // 配置解析失败(手改 JSON 出错等):先备份用户原文件再落默认,绝不静默销毁密钥
@@ -334,7 +287,7 @@ function saveConfig(cfg) {
     fs.mkdirSync(path.dirname(store), { recursive: true });
     // 只把密文写进磁盘;内存中的 config 保持明文,供模型链路直接使用
     const toWrite = lockSecrets(structuredClone(cfg));
-    fs.writeFileSync(store, JSON.stringify(toWrite, null, 2), 'utf8');
+    atomicWriteJson(store, toWrite);
     return { ok: true, path: store };
   } catch (err) {
     console.error('[config] 写入失败:', err.message);
@@ -372,12 +325,53 @@ function cfgSetPath(obj, pathArr, v) {
   cur[pathArr[pathArr.length - 1]] = v;
 }
 
-/** 载入后:密文字段解密进内存(解密失败置空,由 secretBox 告警) */
+/** 载入后:密文字段解密进内存(解密失败置空,由 secretBox 告警)。有失败则返回 true,调用方不要回写。 */
 function unlockSecrets(cfg) {
+  let failed = false;
   for (const p of SECRET_PATHS) {
     const v = cfgGetPath(cfg, p);
-    if (isEncryptedValue(v)) cfgSetPath(cfg, p, secretBox ? secretBox.unlock(v) : '');
+    if (!isEncryptedValue(v)) continue;
+    const plain = secretBox ? secretBox.unlock(v) : '';
+    if (!plain) failed = true;
+    cfgSetPath(cfg, p, plain);
   }
+  return failed;
+}
+
+async function setupCrypto() {
+  const warnConfig = (msg) => console.error('[config]', msg);
+  const warnMemory = (msg) => console.error('[memory]', msg);
+  let runtime;
+  try {
+    runtime = await createDataKeyRuntime({
+      keyFile: path.join(app.getPath('userData'), 'data-key.json'),
+      safeStorage,
+      warn: warnConfig,
+    });
+  } catch (err) {
+    warnConfig(`加密初始化失败( ${err?.message || err} )`);
+    runtime = {
+      available: false,
+      encrypt() { throw new Error('加密不可用'); },
+      decrypt() { throw new Error('加密不可用'); },
+      async primeLegacy() {},
+    };
+  }
+  if (runtime.available) {
+    const files = [configStorePath(), DATA_FILE()];
+    const legacy = [];
+    for (const file of files) legacy.push(...collectLegacyFromFile(file));
+    await runtime.primeLegacy(legacy);
+    for (const file of files) backupLegacyFile(file);
+  }
+  const shared = {
+    isAvailable: () => !!runtime.available,
+    encrypt: (plain) => runtime.encrypt(plain),
+    decrypt: (b64, prefix) => runtime.decrypt(b64, prefix),
+    prefix: PREFIX_V2,
+  };
+  secretBox = createSecretBox({ ...shared, warn: warnConfig });
+  memCrypto = createMemoryCrypto({ ...shared, warn: warnMemory });
 }
 
 /** 写盘前:克隆体上的明文密钥加密封套 */
@@ -388,14 +382,6 @@ function lockSecrets(cfg) {
     if (locked !== v) cfgSetPath(cfg, p, locked);
   }
   return cfg;
-}
-
-/** 是否存在待迁移的明文密钥 */
-function hasPlaintextSecrets(cfg) {
-  return SECRET_PATHS.some((p) => {
-    const v = cfgGetPath(cfg, p);
-    return typeof v === 'string' && v && !isEncryptedValue(v);
-  });
 }
 
 // ---------- 遗留字段剥离 ----------
@@ -484,7 +470,7 @@ function memLog(level, ...a) {
 const memStore = createMemoryStore({
   dataFile: DATA_FILE,
   crypto: () => memCrypto, // 惰性:memCrypto 要等 app ready 才建,直接传会固化成 null
-  config,
+  config: () => config,
   logger: { error: (...a) => memLog('error', ...a) },
 });
 const memData = memStore.state;
@@ -517,22 +503,34 @@ function appendHistory(role, content) {
 // 下次按「时间 + 关键词」召回注入。防幻觉是红线:摘要只许基于原文,解析失败走规则降级。
 
 let archiveBusy = false;
+const archiveQueue = [];
 
-/** 一次归档:先同步记账(markArchived),再异步跑 LLM;失败一律降级为规则摘要 */
+/** 归档排队。摘要写成功后才标记已归档;中途崩溃时这段还会再归档,重复摘要由去重丢掉。 */
 function archiveSegment(segment) {
   if (!Array.isArray(segment) || !segment.length) return;
-  memStore.markArchived(); // 同步:无论成败这段都不再重复归档
-  // 立即落盘而不是等 400ms 防抖:真机踩过 —— 归档刚起步进程就崩(GPU FATAL),
-  // archivedTurns 没写下去,下次启动把同一段再归档一遍,于是多出一条重复的「过往」。
-  // 代价是崩在归档中途会丢这一段的摘要(原始 history 仍在磁盘),比重复记忆可接受。
-  memStore.saveNow();
-  if (archiveBusy) return; // 串行化:同时只跑一次,避免并发写同一批 episodes
+  archiveQueue.push(segment);
+  drainArchiveQueue();
+}
+
+function drainArchiveQueue() {
+  if (archiveBusy) return;
+  const segment = archiveQueue.shift();
+  if (!segment) return;
   archiveBusy = true;
   archiveSegmentAsync(segment)
+    .then((saved) => {
+      if (saved) {
+        memStore.markArchived(segment.length);
+        memStore.saveNow();
+      }
+    })
     .catch((err) => {
       memLog('warn', '[memory] 归档异常:', err?.message);
     })
-    .finally(() => { archiveBusy = false; });
+    .finally(() => {
+      archiveBusy = false;
+      drainArchiveQueue();
+    });
 }
 
 async function archiveSegmentAsync(segment) {
@@ -552,7 +550,7 @@ async function archiveSegmentAsync(segment) {
   // 红线:LLM 不可用 / 超时 / 解析失败 -> 规则降级,宁可粗糙不可编造。
   // 降级也不需要网络,所以「昨天那段」不会因为断网就彻底丢掉。
   if (!parsed) parsed = fallbackSummary(segment);
-  if (!parsed || !String(parsed.summary || '').trim()) return;
+  if (!parsed || !String(parsed.summary || '').trim()) return false;
 
   const ep = memStore.addEpisode({
     startTs,
@@ -563,13 +561,14 @@ async function archiveSegmentAsync(segment) {
     // 段越长说明聊得越久,默认给稍高的显著度(0.5 起,最多 0.9)
     salience: Math.min(0.9, 0.5 + turns / 100),
   });
-  if (!ep) return;
+  if (!ep) return true;
 
   // 同一次 LLM 调用顺带抽出的长期事实,零额外成本写入(source:'auto' 可被淘汰)
   for (const t of parsed.facts || []) {
     memStore.addFact(t, { source: 'auto', ts: endTs });
   }
   memLog('info', '[memory] 已归档一段会话:', `${turns} 轮 ->`, ep.summary.slice(0, 40));
+  return true;
 }
 
 /**
@@ -740,9 +739,6 @@ function buildInstructions({ query = '', realtime = false } = {}) {
   return sys;
 }
 
-let win = null;
-let subWin = null; // 独立字幕气泡窗(收起状态的字幕显示层,不拦鼠标)
-let lastSubHtml = ''; // 字幕窗最近一次内容(加载完成时重发,防首帧丢失)
 let trayCtl = null;
 let scheduler = null; // 本地定时提醒
 let logger = null; // 轮转文件日志(userData/logs)
@@ -767,19 +763,12 @@ process.on('unhandledRejection', (reason) => {
   try { logger?.error('unhandledRejection', reason); } catch {}
 });
 
-// ---------- 对话大脑(全模式唯一的文字模型入口) ----------
-// requestId -> { abort, aborted } ;本地管线模式由渲染层调用,实时模式不经过这里。
-const activeChats = new Map();
-let chatSeq = 0;
-
-/**
- * 文字模型链:主模型在前、可用备模型在后。
- * 端点解析(智谱/DeepSeek/任意 OpenAI 兼容中转、地址归一化、thinking 注入策略)
- * 全部收敛到 llm-providers.cjs,这里只做 config 透传,便于单测。
- */
-function resolveProviderChain() {
-  return buildChain(config);
-}
+initChatOrchestrator({
+  getConfig: () => config,
+  getLogger: () => logger,
+  getMemData: () => memData,
+  buildInstructions,
+});
 
 // ---------- 桌宠皮肤库 ----------
 /** 皮肤根目录:导入库固定在 userData;外部目录取设置(空则回落 D:\桌宠\皮肤,存在才启用) */
@@ -789,74 +778,6 @@ function petSkinRoots() {
   if (!externalRoot && fs.existsSync(petSkins.DEFAULT_EXTERNAL_DIR)) externalRoot = petSkins.DEFAULT_EXTERNAL_DIR;
   const bundledRoot = IS_DEV ? path.join(__dirname, '..', 'renderer', 'public', 'pets') : path.join(DIST_DIR, 'pets');
   return { importedRoot, externalRoot, bundledRoot };
-}
-
-/**
- * 「打开X」万能解析(双模型链):网站→url / 软件→正式名 / 不确定→search。
- * 全链失败返回 null(task-runner 会落百度搜索兜底,绝不空手)。
- */
-async function resolveOpenViaLLM(target) {
-  for (const p of resolveProviderChain()) {
-    try {
-      const r = await resolveOpenLLM({
-        apiBase: p.apiBase,
-        apiKey: p.apiKey,
-        model: p.model,
-        target,
-        extraBody: p.extraBody,
-      });
-      if (!r) return null;
-      if (r.name === 'open_url' && r.args?.url) return { kind: 'url', value: String(r.args.url) };
-      if (r.name === 'open_app' && r.args?.target) return { kind: 'app', name: String(r.args.target) };
-      if (r.name === 'web_search') return { kind: 'search', query: String(r.args?.query || target) };
-      return null;
-    } catch (err) {
-      logger?.warn('[open-llm]', `provider=${p.provider} 打开目标解析失败: ${err.message}`);
-    }
-  }
-  return null;
-}
-
-/** 组装送模型的消息:system(persona+记忆) [+ 屏幕上下文] + 近期历史 + 本轮输入 */
-function buildChatMessages({ text, context, extraMessages }) {
-  const tail = String(text || '').trim();
-  const messages = [{ role: 'system', content: buildInstructions({ query: tail }) }];
-  if (context) messages.push({ role: 'system', content: String(context).slice(0, 800) });
-
-  // 只在「当前会话」里取最近若干条:空闲超过 sessionIdleMinutes 就当作新会话,
-  // 旧对话留磁盘作回顾但不进 prompt(避免隔夜串味 + 省 prefill 时间)。
-  const hist = pickInjectableHistory(memData.history, {
-    injectMax: Number(config.memory?.injectHistoryMax) || 8,
-    sessionIdleMs: (Number(config.memory?.sessionIdleMinutes) || 120) * 60 * 1000,
-  });
-  // 指令路径若没有回写 assistant,history 里会出现连续的 user —— 模型看到的是三个人在说话。
-  // 这里做兜底合并(不凭空编 assistant),真正的修法在写入侧。
-  const paired = pairMessages(hist);
-  // 渲染层会先把本轮用户句写进 history,这里剔掉尾部重复,避免同一句出现两次
-  if (tail) {
-    while (paired.length && paired[paired.length - 1].role === 'user' && paired[paired.length - 1].content === tail) {
-      paired.pop();
-    }
-  }
-  messages.push(...paired);
-  if (Array.isArray(extraMessages)) messages.push(...extraMessages);
-  if (tail) messages.push({ role: 'user', content: tail.slice(0, 2000) });
-  return messages;
-}
-
-function abortChat(requestId, reason = 'user barge-in') {
-  const entry = activeChats.get(requestId);
-  if (!entry) return false;
-  entry.aborted = true;
-  try {
-    entry.abort(reason);
-  } catch {}
-  return true;
-}
-
-// ---------- 渲染层事件转发 ----------
-function sendToRenderer(channel, payload) {
-  if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
 }
 
 // ---------- 本地语音后端(WS 8797)自动拉起 ----------
@@ -886,7 +807,10 @@ function startBackend() {
       },
     });
   }
-  return backendSup.start(backendCtx());
+  return backendSup.start({
+    ...backendCtx(),
+    token: auth.authEnabled && auth.token ? auth.token : '',
+  });
 }
 
 // ---------- 云端实时语音(阶跃星辰 StepFun Realtime) ----------
@@ -929,204 +853,6 @@ function realtimeClient() {
  */
 function realtimeToolDefs() {
   return INTENT_TOOLS.filter((t) => t.function?.name !== 'trash_file');
-}
-
-// ---------- 窗口位置工具:夹取到"最近显示器"工作区内(支持多屏拖动) ----------
-function clampToBounds({ x, y, width, height, display } = {}) {
-  const disp =
-    display || screen.getDisplayNearestPoint({ x: Math.round(x || 0), y: Math.round(y || 0) });
-  const { workArea } = disp;
-  const w = Math.min(width, workArea.width);
-  const h = Math.min(height, workArea.height);
-  return {
-    x: Math.min(Math.max(workArea.x, x), workArea.x + workArea.width - w),
-    y: Math.min(Math.max(workArea.y, y), workArea.y + workArea.height - h),
-    width: w,
-    height: h,
-  };
-}
-
-// ---------- 窗口 ----------
-function createWindow() {
-  const orbPos = config.ui?.orbPos;
-  const { workArea } = screenSafe();
-  const w = ORB_SIZE.width;
-  const h = ORB_SIZE.height;
-  const fallback = {
-    x: workArea.x + workArea.width - w - (config.ui?.marginRight ?? 24),
-    y: workArea.y + workArea.height - h - (config.ui?.marginBottom ?? 20),
-  };
-  const pos = orbPos ? clampToBounds({ ...orbPos, width: w, height: h }) : fallback;
-  const wantTop = config.ui?.alwaysOnTop !== false; // 悬浮球默认置顶
-
-  win = new BrowserWindow({
-    width: w,
-    height: h,
-    x: pos.x,
-    y: pos.y,
-    frame: false,
-    transparent: true,
-    resizable: false,
-    movable: true,
-    hasShadow: false,
-    alwaysOnTop: wantTop,
-    skipTaskbar: true,
-    fullscreenable: false,
-    minimizable: false,
-    maximizable: false,
-    show: !config.ui?.startMinimized,
-    backgroundColor: '#00000000',
-    icon: app.isPackaged ? path.join(process.resourcesPath, 'icon.ico')
-      : path.join(__dirname, '..', '..', 'assets', 'icon.ico'),
-    webPreferences: {
-      preload: path.join(__dirname, '..', 'preload', 'preload.cjs'),
-      contextIsolation: true,
-      nodeIntegration: false,
-      // preload 只用 contextBridge/ipcRenderer,沙箱内可用 —— 开启以缩小攻击面
-      sandbox: true,
-      backgroundThrottling: false,
-    },
-  });
-  if (wantTop) win.setAlwaysOnTop(true, 'screen-saver');
-  win.on('show', () => sendToRenderer('win:visibility', true));
-  win.on('hide', () => sendToRenderer('win:visibility', false));
-  win.webContents.on('did-finish-load', () => sendToRenderer('win:visibility', win.isVisible()));
-  // 渲染层 console 落文件日志:warn/error 常驻(打包版没有 devtools,报错必须可查);
-  // COMPANION_DEBUG=1 时全量转发到 stdout
-  win.webContents.on('console-message', (_e, level, message, line, sourceId) => {
-    const loc = sourceId ? ` (${path.basename(String(sourceId))}:${line})` : '';
-    if (process.env.COMPANION_DEBUG === '1') {
-      console.log(`[renderer:${level}] ${message}${loc}`);
-    }
-    if (level >= 2) {
-      try {
-        const fn = level >= 3 ? logger?.error : logger?.warn;
-        fn?.('[renderer]', String(message).slice(0, 300), loc);
-      } catch {}
-    }
-  });
-  win.on('close', (e) => {
-    // 关闭窗口=隐藏到托盘,退出走托盘菜单
-    if (!(globalThis.__quitting)) {
-      e.preventDefault();
-      win.hide();
-    }
-  });
-  if (IS_DEV) {
-    win.loadURL(process.env.VITE_DEV_SERVER_URL);
-    win.webContents.openDevTools({ mode: 'detach' });
-  } else {
-    win.loadURL(`${APP_SCHEME}://host/index.html`);
-  }
-}
-
-function screenSafe() {
-  return { workArea: screen.getPrimaryDisplay().workArea };
-}
-
-/**
- * 最小化到托盘（替代无边框窗口缺失的系统"最小化"）。
- * 点 ✕ 时:先用字幕气泡 + 托盘气泡明确告知"程序没退出",短暂停留后再隐藏,
- * 避免窗口瞬间全消失被误认为程序已关闭。
- */
-let __minimizeBusy = false;
-async function minimizeToTray({ notify = true } = {}) {
-  if (!win || win.isDestroyed() || __minimizeBusy) return false;
-  __minimizeBusy = true;
-  try {
-    if (notify) {
-      // 1) 字幕气泡:借独立字幕窗先显示一句提示(窗口尚未隐藏,可正常定位)
-      try {
-        lastSubHtml = '🗕 已最小化到托盘,点托盘图标就能唤回';
-        if (subWin && !subWin.isDestroyed()) {
-          subWin.webContents.send('sub:content', lastSubHtml);
-          positionSubtitle();
-          subWin.showInactive();
-        }
-      } catch {}
-      // 2) 托盘气泡:隐藏后仍持续提醒,这是"进程还在"的关键信号
-      try {
-        trayCtl?.displayBalloon?.({
-          title: 'AI 语音助手仍在运行',
-          content: '已最小化到托盘,点托盘图标唤回;右键选「退出」才会结束程序。',
-        });
-      } catch {}
-      // 停留片刻让用户读到字幕,再隐藏(太短像没提示,太长像卡顿)
-      await new Promise((r) => setTimeout(r, 1300));
-    }
-    win.hide();
-    if (subWin && !subWin.isDestroyed()) subWin.hide();
-  } finally {
-    __minimizeBusy = false;
-  }
-  return true;
-}
-
-// ---------- 独立字幕气泡窗 ----------
-// 收起状态的字幕不再把主窗撑大到 420px(避免闪烁/球位跳动),而是显示在
-// 单独一个透明置顶小窗里:球旁右侧(右缘不够放左侧),跟随球移动,不拦鼠标。
-function createSubtitleWindow() {
-  subWin = new BrowserWindow({
-    width: SUBTITLE_SIZE.width,
-    height: SUBTITLE_SIZE.height,
-    x: 0,
-    y: 0,
-    frame: false,
-    transparent: true,
-    resizable: false,
-    movable: false,
-    focusable: false, // 绝不抢焦点
-    alwaysOnTop: config.ui?.alwaysOnTop !== false,
-    skipTaskbar: true,
-    fullscreenable: false,
-    minimizable: false,
-    maximizable: false,
-    show: false,
-    backgroundColor: '#00000000',
-    webPreferences: {
-      preload: path.join(__dirname, '..', 'preload', 'preload.cjs'),
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true,
-      backgroundThrottling: false,
-    },
-  });
-  if (config.ui?.alwaysOnTop !== false) subWin.setAlwaysOnTop(true, 'screen-saver');
-  // 字幕只是显示层,鼠标全部穿透(不挡用户点屏幕上的东西)
-  subWin.setIgnoreMouseEvents(true, { forward: true });
-  // 首帧可能错过内容推送,加载完成后若仍可见则重发一次
-  subWin.webContents.on('did-finish-load', () => {
-    if (lastSubHtml && subWin && !subWin.isDestroyed()) {
-      subWin.webContents.send('sub:content', lastSubHtml);
-    }
-  });
-  subWin.on('close', (e) => {
-    if (!globalThis.__quitting) {
-      e.preventDefault();
-      subWin.hide();
-    }
-  });
-  if (IS_DEV) {
-    subWin.loadURL(`${process.env.VITE_DEV_SERVER_URL}?view=subtitle`);
-  } else {
-    subWin.loadURL(`${APP_SCHEME}://host/index.html?view=subtitle`);
-  }
-}
-
-/** 把字幕窗摆到悬浮球旁边:默认球右侧,右侧放不下则左侧;垂直与球居中 */
-function positionSubtitle() {
-  if (!subWin || subWin.isDestroyed() || !win || win.isDestroyed() || !win.isVisible()) return;
-  const [ow, oh] = win.getSize();
-  const [ox, oy] = win.getPosition();
-  const sw = SUBTITLE_SIZE.width;
-  const sh = SUBTITLE_SIZE.height;
-  const gap = 8;
-  const wa = screen.getDisplayNearestPoint({ x: ox, y: oy }).workArea;
-  let sx = ox + ow + gap;
-  if (sx + sw > wa.x + wa.width) sx = ox - gap - sw;
-  let sy = Math.round(oy + oh / 2 - sh / 2);
-  sy = Math.min(Math.max(wa.y, sy), wa.y + wa.height - sh);
-  subWin.setPosition(Math.max(wa.x, Math.round(sx)), sy);
 }
 
 // ---------- app:// 协议 ----------
@@ -1192,529 +918,10 @@ function grantPermissions() {
   session.defaultSession.setPermissionRequestHandler((wc, permission, callback) => {
     callback(allowSet.has(permission) && isTrusted(wc));
   });
+  session.defaultSession.setPermissionCheckHandler((wc, permission) => allowSet.has(permission) && isTrusted(wc));
 }
 
-// ---------- AI 指令兜底:LLM 工具调用 -> 本地意图 ----------
-function llmToolToIntent({ name, args = {} }) {
-  switch (name) {
-    case 'open_app':
-      return { type: 'open', target: args.target };
-    case 'open_url':
-      return { type: 'open', target: args.url };
-    case 'trash_file':
-      return { type: 'trash', target: args.target };
-    case 'volume':
-      if (args.action === 'query') return { type: 'volume_query' };
-      if (args.action === 'up') return { type: 'volume_up' };
-      if (args.action === 'down') return { type: 'volume_down' };
-      if (args.action === 'mute') return { type: 'volume_mute' };
-      if (args.action === 'unmute') return { type: 'volume_unmute' };
-      if (typeof args.percent === 'number') return { type: 'volume_set', value: args.percent };
-      return null;
-    case 'brightness':
-      if (args.action === 'query') return { type: 'brightness_query' };
-      if (args.action === 'up') return { type: 'brightness_up' };
-      if (args.action === 'down') return { type: 'brightness_down' };
-      if (typeof args.percent === 'number') return { type: 'brightness_set', value: args.percent };
-      return null;
-    case 'screenshot':
-      return { type: 'screenshot' };
-    case 'lock_screen':
-      return { type: 'lock' };
-    case 'minimize_all':
-      return { type: 'minimize_all' };
-    case 'close_window':
-      return { type: 'close_window' };
-    case 'switch_window':
-      return { type: 'switch_window' };
-    case 'media':
-      if (args.action === 'next') return { type: 'media_next' };
-      if (args.action === 'prev') return { type: 'media_prev' };
-      return { type: 'media_playpause' };
-    case 'web_search':
-      return { type: 'search_web', target: args.query };
-    case 'weather':
-      return { type: 'weather', target: args.city || null };
-    case 'set_reminder': {
-      // LLM 兜底补齐正则覆盖不到的提醒说法
-      const at =
-        typeof args.hour === 'number'
-          ? { hour: args.hour, minute: typeof args.minute === 'number' ? args.minute : 0, dayOffset: Math.min(2, Math.max(0, args.dayOffset || 0)) }
-          : undefined;
-      return {
-        type: 'reminder',
-        note: args.note,
-        ...(at ? { at } : typeof args.minutes === 'number' ? { delayMinutes: args.minutes } : {}),
-      };
-    }
-    case 'remember_note':
-      return { type: 'note', target: args.text };
-    default:
-      return null;
-  }
-}
-
-// ---------- IPC ----------
-function wireIpc() {
-  // 密钥不跨 IPC 边界:渲染层只拿得到脱敏配置 + 各密钥"是否已配置"的布尔态
-  ipcMain.handle('cfg:get', () => {
-    const outConfig = maskSecrets(config);
-    // 注入管线鉴权令牌(只进返回给渲染层的克隆,不写真实 config、不落盘、不进设置表单):
-    // 渲染层 LocalPipelineSession 连接时作为 ?token= 携带,对端 Python 据此放行。
-    if (pipelineAuth.authEnabled && pipelineAuth.token) {
-      outConfig.localPipeline = outConfig.localPipeline || {};
-      outConfig.localPipeline.wsToken = pipelineAuth.token;
-    }
-    return {
-      config: outConfig,
-      secretState: secretState(config),
-      paths: { userData: app.getPath('userData'), configStore: configStorePath() },
-      resolvedMode: resolveMode(),
-    };
-  });
-
-  ipcMain.handle('cfg:save', (_e, patch) => {
-    config = deepMerge(config, patch);
-    const result = saveConfig(config);
-    // 保存成功后回传完整新配置(含注入的 wsToken,不落盘),供渲染层"保存即热生效",
-    // 不必强制重启应用。复用 cfg:get 同一套脱敏/令牌注入口径。
-    if (result?.ok) {
-      const outConfig = maskSecrets(config);
-      if (pipelineAuth.authEnabled && pipelineAuth.token) {
-        outConfig.localPipeline = outConfig.localPipeline || {};
-        outConfig.localPipeline.wsToken = pipelineAuth.token;
-      }
-      result.config = outConfig;
-    }
-    return result;
-  });
-
-  /** 记忆读取。limit 限制回传条数(首屏只要概览时别把 200 条全搬到渲染层) */
-  ipcMain.handle('mem:get', (_e, { historyLimit, factsLimit, episodesLimit } = {}) => {
-    const facts = Array.isArray(memData.facts) ? memData.facts : [];
-    const history = Array.isArray(memData.history) ? memData.history : [];
-    const episodes = Array.isArray(memData.episodes) ? memData.episodes : [];
-    const hl = Math.max(0, Number(historyLimit) || 0);
-    const fl = Math.max(0, Number(factsLimit) || 0);
-    const el = Math.max(0, Number(episodesLimit) || 0);
-    return {
-      facts: fl ? facts.slice(-fl) : facts,
-      history: hl ? history.slice(-hl) : history,
-      // 过往:面板按时间倒序展示(最近的在前),注入时另按「关键词+时间」重新打分
-      episodes: (el ? episodes.slice(-el) : episodes).slice().reverse(),
-      // memory Policy 实际生效值:注入条数 != 磁盘条数,面板要显示对用户有意义的那一组
-      policy: {
-        maxHistory: Number(config.memory?.maxHistory) || 200,
-        injectHistoryMax: Number(config.memory?.injectHistoryMax) || 8,
-        injectFactsMax: Number(config.memory?.injectFactsMax) || 20,
-        injectEpisodesMax: Number(config.memory?.injectEpisodesMax) || 5,
-        sessionIdleMinutes: Number(config.memory?.sessionIdleMinutes) || 120,
-      },
-      totals: {
-        facts: facts.length,
-        history: history.length,
-        episodes: episodes.length,
-        reminders: Array.isArray(memData.reminders) ? memData.reminders.length : 0,
-      },
-      injected: buildInjectablePreview(),
-    };
-  });
-
-  /** 当前这一轮真正会送进模型的东西(用于面板「我到底记住了什么」自查) */
-  function buildInjectablePreview() {
-    const hist = pickInjectableHistory(memData.history, {
-      injectMax: Number(config.memory?.injectHistoryMax) || 8,
-      sessionIdleMs: (Number(config.memory?.sessionIdleMinutes) || 120) * 60 * 1000,
-    });
-    return { history: hist, factsCount: Array.isArray(memData.facts) ? memData.facts.length : 0 };
-  }
-
-  ipcMain.handle('mem:add-fact', (_e, text) => addFactInternal(text));
-
-  ipcMain.handle('mem:clear-facts', () => memStore.clearFacts());
-
-  /** 删除一条错误的过往( hallucinated 摘要的可纠正性是验收红线 ) */
-  ipcMain.handle('mem:remove-episode', (_e, id) => {
-    const ok = memStore.removeEpisode(String(id || ''));
-    if (ok) logger?.warn('[memory] 用户删除了一条过往记忆', String(id || ''));
-    return ok;
-  });
-
-  /** 清空全部记忆:history + facts + episodes + reminders。用户对自己数据的最终控制权。 */
-  ipcMain.handle('mem:clear-all', () => {
-    // 必须走 store.clearAll():外部直接置空数组会让 archivedTurns 与实际长度失同步,
-    // 之后的会话归档会切出错误的片段。
-    const ok = memStore.clearAll();
-    logger?.warn('[memory] 用户已清空全部记忆(facts/history/episodes/reminders)');
-    return ok;
-  });
-
-  function addFactInternal(text) {
-    // 统一走 store:归一化去重(「老大在做 AI 桌面伴侣」与去掉空格的写法算同一条)
-    // + 按打分淘汰而不是硬丢头部,与自动抽取的 facts 共用一套口径。
-    return memStore.addFact(text, { source: 'user' }).added;
-  }
-
-  ipcMain.handle('mem:add-history', (_e, { role, content }) => {
-    if (!['user', 'assistant'].includes(role)) throw new Error('bad role');
-    appendHistory(role, content);
-    return true;
-  });
-
-  ipcMain.handle('screen:capture', async (_e, opts) => capturePrimaryScreen(opts));
-
-  ipcMain.handle('vision:ask', async (_e, { imageDataUrl, question }) => {
-    // 看屏幕默认走智谱视觉模型(独立一把 bigmodel 配置),与聊天大脑解耦:
-    // 没配智谱 Key(例如大脑用的是中转站)时优雅降级,不影响聊天与本地指令。
-    const vp = buildVisionProvider(config);
-    if (!vp) throw new Error('未配置智谱视觉 Key:看屏幕需要在 bigmodel 配置一个智谱 Key');
-    return visionAsk({
-      apiBase: vp.apiBase,
-      apiKey: vp.apiKey,
-      model: vp.model,
-      imageDataUrl,
-      question: question || '请用不超过80个字简要描述屏幕上最重要的内容。',
-    });
-  });
-
-  /** AI 指令兜底:正则没听懂时由 LLM 函数调用理解 -> 返回本地意图或 null */
-  ipcMain.handle('intent:resolve', async (_e, { text }) => {
-    // 与对话大脑同一条双模型链:主模型挂了/没配时自动落到备模型,
-    // 让"只有 DeepSeek Key"的本地模式同样听得懂含糊说法。
-    const chain = resolveProviderChain();
-    for (const p of chain) {
-      try {
-        const r = await resolveIntentLLM({
-          apiBase: p.apiBase,
-          apiKey: p.apiKey,
-          model: p.model,
-          text,
-          extraBody: p.extraBody,
-        });
-        // 模型明确判定"不是指令"就不必再问备模型;只有传输/服务端失败才继续下一个
-        return r ? llmToolToIntent(r) : null;
-      } catch (err) {
-        logger?.warn('[intent]', `provider=${p.provider} 指令解析失败: ${err.message}`);
-      }
-    }
-    return null;
-  });
-
-  /** 本地任务执行(打开/删除/系统控制/媒体/查询/提醒/速记);去重防"本地+云端工具"双执行 */
-  ipcMain.handle('task:run', async (_e, payload) => {
-    const res = await runTaskDeduped(payload || {}, {
-      weatherCity: config.weather?.city || '',
-      reminders: scheduler,
-      addFact: addFactInternal,
-      resolveOpenLLM: resolveOpenViaLLM,
-    });
-    // 记录本地刚执行过的类别:云端迟到的同类 function_call 会被抑制,防止覆盖本地结果
-    const cat = intentCategory(payload?.type);
-    if (cat && res?.ok && !res?.deduped) localIntentCats.set(cat, Date.now());
-    return res;
-  });
-
-  /** 本机应用列表(设置页「本机应用」区块:查看/刷新) */
-  ipcMain.handle('apps:list', (_e, opts = {}) => sysctl.startAppsList({ refresh: opts?.refresh === true }));
-
-  // ---------- 桌宠皮肤 ----------
-  ipcMain.handle('pet:list', () => petSkins.listSkins(petSkinRoots()));
-
-  ipcMain.handle('pet:import', async () => {
-    const roots = petSkinRoots();
-    const r = await dialog.showOpenDialog(win, {
-      title: '选择要导入的皮肤文件夹(内含 *.model3.json)',
-      defaultPath: roots.externalRoot || roots.importedRoot,
-      properties: ['openDirectory'],
-    });
-    if (r.canceled || !r.filePaths?.length) return { ok: false, canceled: true };
-    const src = r.filePaths[0];
-    const check = petSkins.checkImportDir(src);
-    if (!check.ok) {
-      logger?.warn('[pet]', `导入被拒:${src} — ${check.reason}`);
-      return { ok: false, reason: check.reason };
-    }
-    try {
-      const dest = petSkins.uniqueImportDir(roots.importedRoot, path.basename(src));
-      petSkins.copyDir(src, dest);
-      logger?.info('[pet]', `皮肤已导入:${dest}`);
-      return { ok: true, id: `imported/${path.basename(dest)}` };
-    } catch (err) {
-      logger?.warn('[pet]', `导入失败:${err.message}`);
-      return { ok: false, reason: err.message };
-    }
-  });
-
-  ipcMain.handle('pet:import-vrm', async () => {
-    const result = await dialog.showOpenDialog(win, { title: '导入 3D 角色', properties: ['openFile'], filters: [{ name: 'VRM 角色', extensions: ['vrm'] }] });
-    if (result.canceled || !result.filePaths?.length) return { ok: false, canceled: true };
-    try { return { ok: true, ...importVrmFile(result.filePaths[0], petSkinRoots().importedRoot) }; }
-    catch (err) { return { ok: false, reason: err.message }; }
-  });
-
-  ipcMain.handle('pet:open-folder', () => {
-    const dir = petSkinRoots().importedRoot;
-    fs.mkdirSync(dir, { recursive: true });
-    return shell.openPath(dir).then((r) => ({ ok: !r, error: r }));
-  });
-
-  /** 本地管线大脑:发起一次流式对话。增量走 chat:delta,结束 chat:done,异常 chat:error。
-   *  历史/记忆由主进程单一组装;凭据只留在主进程,不再经 WebSocket 传给 Python。 */
-  ipcMain.handle('chat:start', (_e, { text, context, requestId } = {}) => {
-    const id = requestId || `c${++chatSeq}`;
-    const chain = resolveProviderChain();
-    if (!chain.length) {
-      sendToRenderer('chat:error', {
-        requestId: id,
-        message: '未配置可用的文字模型端点:请到 ⚙️ 设置里选择服务商(智谱 / DeepSeek / 自定义中转)并填写接口地址、API Key、模型名称',
-      });
-      return { ok: false, requestId: id };
-    }
-    const messages = buildChatMessages({ text, context });
-    const entry = { aborted: false, abort: null };
-    activeChats.set(id, entry);
-    // 链式执行:GLM 失败/首包超时自动切 DeepSeek(规则见 llm-fallback.cjs)
-    const ftm = Math.max(0, Number(config.localPipeline?.llm?.firstTokenTimeoutMs ?? 8000));
-    llmChain
-      .run({ id, entry, chain, messages, firstTokenTimeoutMs: ftm })
-      .catch((err) => logger?.error('[llm-fallback] 链式执行异常', err))
-      .finally(() => activeChats.delete(id));
-    return { ok: true, requestId: id };
-  });
-
-  /** 打断:掐断在途的文字模型流(不带 id = 全部) */
-  ipcMain.on('chat:abort', (_e, requestId) => {
-    if (requestId) {
-      abortChat(requestId);
-      return;
-    }
-    for (const id of [...activeChats.keys()]) abortChat(id);
-  });
-
-  /**
-   * 端到端延迟埋点(本地管线重构计划 P4)。
-   * 渲染层把各段耗时送回来统一入日志 —— 云模型选型能否兑现,唯一依据就是这些数字:
-   * asr_final=ASR 定稿解码 · llm_first=大模型首包 · tts_first=首个音频包 · total=本轮可感知总耗时
-   */
-  ipcMain.on('diag:latency', (_e, m = {}) => {
-    const ms = (v) => (Number.isFinite(Number(v)) ? Math.round(Number(v)) : '-');
-    logger?.info(
-      '[latency]',
-      `asr_final=${ms(m.asrMs)} llm_first=${ms(m.llmFirstMs)} tts_first=${ms(m.ttsFirstMs)} total=${ms(m.totalMs)} kind=${m.kind || 'chat'}`
-    );
-  });
-
-  // ---- 悬浮球窗口尺寸/位置(渲染层按状态切换:球 / 球+字幕 / 面板) ----  // keep: 哪条边不动。'left'/'right' 水平锚,'top'/'bottom' 垂直锚;球固定在窗口左上,默认 'left-top'
-  ipcMain.handle('win:set-size', (_e, { width, height, keep = 'left-top' }) => {
-    if (!win || win.isDestroyed()) return false;
-    const [oldW, oldH] = win.getSize();
-    const [x, y] = win.getPosition();
-    const w = Math.max(60, Math.min(Math.round(Number(width) || 84), 1200));
-    const h = Math.max(60, Math.min(Math.round(Number(height) || 84), 1200));
-    let nx = x;
-    let ny = y;
-    if (String(keep).includes('right')) nx = x + (oldW - w);
-    if (String(keep).includes('bottom')) ny = y + (oldH - h);
-    win.setBounds(clampToBounds({ x: nx, y: ny, width: w, height: h }));
-    positionSubtitle();
-    return true;
-  });
-
-  ipcMain.handle('win:get-bounds', () => (win && !win.isDestroyed() ? win.getBounds() : null));
-
-  /** 最近显示器的工作区(供渲染层决定展开方向:右缘不够就向左展开) */
-  ipcMain.handle('screen:work-area', (_e, { x, y } = {}) => {
-    const wa = screen.getDisplayNearestPoint({ x: Math.round(x || 0), y: Math.round(y || 0) }).workArea;
-    return { x: wa.x, y: wa.y, width: wa.width, height: wa.height };
-  });
-
-  ipcMain.handle('win:set-position', (_e, { x, y } = {}) => {
-    if (!win || win.isDestroyed()) return false;
-    if (!Number.isFinite(Number(x)) || !Number.isFinite(Number(y))) return false;
-    const [w, h] = win.getSize();
-    win.setBounds(clampToBounds({ x: Math.round(Number(x)), y: Math.round(Number(y)), width: w, height: h }));
-    positionSubtitle();
-    return true;
-  });
-
-  ipcMain.handle('win:hide', (_e, opts = {}) => {
-    // 统一走"最小化到托盘":带字幕 + 托盘气泡提示,默认通知;
-    // 显式传 { silent:true } 时直接隐藏(供需要静默收起的内部场景)。
-    if (opts && opts.silent === true) {
-      win?.hide();
-      if (subWin && !subWin.isDestroyed()) subWin.hide();
-      return true;
-    }
-    return minimizeToTray({ notify: true });
-  });
-
-  ipcMain.handle('win:toggle-visible', () => {
-    if (!win) return false;
-    if (win.isVisible()) {
-      win.hide();
-      subWin?.hide();
-    } else {
-      win.show();
-    }
-    return win.isVisible();
-  });
-
-  // ---- 独立字幕气泡窗 ----
-  ipcMain.handle('sub:render', (_e, html) => {
-    if (!subWin || subWin.isDestroyed()) return false;
-    lastSubHtml = String(html || '');
-    subWin.webContents.send('sub:content', lastSubHtml);
-    return true;
-  });
-  ipcMain.handle('sub:show', () => {
-    if (!subWin || subWin.isDestroyed()) return false;
-    positionSubtitle(); // 先摆位再显示,避免闪现到 0,0
-    if (!subWin.isVisible()) subWin.showInactive();
-    return true;
-  });
-  ipcMain.handle('sub:hide', () => {
-    if (subWin && !subWin.isDestroyed()) subWin.hide();
-    return true;
-  });
-
-  // 本地语音后端状态 / 手动重启(渲染层据此显示"正在启动本地语音引擎")
-  ipcMain.handle('pipeline:status', () => {
-    const s = backendSup?.status || 'idle';
-    let locate = null;
-    if (backendSup) {
-      const r = backendSup.locate(backendCtx());
-      locate = { ok: r.ok, reason: r.reason, candidates: r.candidates };
-    }
-    return { status: s, autoStart: config.localPipeline?.autoStart !== false, locate };
-  });
-  ipcMain.handle('pipeline:restart', async () => {
-    try {
-      if (backendSup) await backendSup.stop();
-    } catch {}
-    return startBackend();
-  });
-
-  /** 渲染层切回本地模式时按需拉起 Python 后端(supervisor.start 对 ready/starting 幂等) */
-  ipcMain.handle('pipeline:ensure', async () => {
-    if (config.localPipeline?.autoStart === false) return { ok: false, reason: 'auto-start-disabled' };
-    try {
-      await startBackend();
-    } catch (err) {
-      return { ok: false, reason: err?.message || String(err) };
-    }
-    return { ok: true, status: backendSup?.status || 'idle' };
-  });
-
-  // ---- 云端实时语音(StepFun Realtime):传输代理,协议语义在渲染层 ----
-  ipcMain.handle('rt:connect', async () => {
-    const apiKey = config.realtime?.apiKey || '';
-    if (!apiKey) return { ok: false, error: '未配置阶跃星辰 API Key:请到 ⚙️「云端实时语音」填写' };
-    // 初连重试 3 次:实测 api.stepfun.com 的 CDN 节点存在间歇性丢包(TCP 偶发 ETIMEDOUT),
-    // 会话内的掉线由传输层退避重连兜底,这里的重试只覆盖"第一次连不上"的窗口。
-    let lastErr = null;
-    for (let attempt = 0; attempt < 3; attempt++) {
-      try {
-        await realtimeClient().connect({
-          apiKey,
-          model: config.realtime?.model || 'stepaudio-3-realtime-preview',
-          apiBase: config.realtime?.apiBase || '',
-        });
-        return { ok: true };
-      } catch (err) {
-        lastErr = err;
-        if (attempt < 2) await new Promise((r) => setTimeout(r, 1500));
-      }
-    }
-    return { ok: false, error: lastErr?.message || String(lastErr) };
-  });
-  ipcMain.on('rt:send', (_e, event) => {
-    // 轻校验:只放行带 type 的 JSON 对象(音频分片约几 KB;上限防滥用)
-    if (!event || typeof event !== 'object' || typeof event.type !== 'string' || event.type.length > 64) return;
-    try {
-      if (JSON.stringify(event).length > 2 * 1024 * 1024) return;
-    } catch {
-      return;
-    }
-    realtimeClient().send(event);
-  });
-  ipcMain.on('rt:close', () => rtClient?.close());
-  ipcMain.handle('rt:state', () => ({
-    connected: rtClient?.connected || false,
-    model: config.realtime?.model || '',
-  }));
-  ipcMain.handle('rt:session-config', () => ({
-    instructions: buildInstructions({ realtime: true }),
-    tools: realtimeToolDefs(),
-  }));
-
-  /** 云端 function_call 执行桥:与 AI 指令兜底同一套 工具->意图->task-runner 映射 */
-  ipcMain.handle('rt:tool-run', async (_e, { name, args } = {}) => {
-    const intent = llmToolToIntent({ name: String(name || ''), args: args || {} });
-    if (!intent) {
-      logger?.info('[rt-tool]', `未映射的工具调用 name=${String(name || '')}`);
-      return { ok: false, spoken: '这个操作我还没有学会。' };
-    }
-    // 类别级抑制:本地快速通道刚执行过同类指令,云端迟到的调用直接跳过(实测模型晚 ~9s
-    // 才发 function_call,且参数可能是它自己猜的值,会把本地刚调好的音量又覆盖掉)
-    const cat = intentCategory(intent.type);
-    if (cat && Date.now() - (localIntentCats.get(cat) || 0) < SUPPRESS_TTL_MS) {
-      logger?.info('[rt-tool]', `${name} 在本地执行后 ${SUPPRESS_TTL_MS}ms 内迟到,已跳过`);
-      return { ok: true, spoken: '这一步我刚刚已经执行过了。' };
-    }
-    try {
-      const res = await runTaskDeduped(intent, {
-        weatherCity: config.weather?.city || '',
-        reminders: scheduler,
-        addFact: addFactInternal,
-        resolveOpenLLM: resolveOpenViaLLM,
-      });
-      logger?.info(
-        '[rt-tool]',
-        `${name} ${JSON.stringify(args || {}).slice(0, 100)} -> ${res?.ok ? 'ok' : 'fail'}${res?.deduped ? '(4s内重复,复用上次结果)' : ''} "${String(res?.spoken || '').slice(0, 40)}"`,
-      );
-      return { ok: !!res?.ok, spoken: res?.spoken || (res?.ok ? '办好了~' : '没办成…') };
-    } catch (err) {
-      logger?.warn('[rt-tool]', `${name} 执行异常: ${err?.message || err}`);
-      return { ok: false, spoken: `任务执行出错:${err?.message || err}` };
-    }
-  });
-
-  /**
-   * 诊断元数据落盘。**只接受显式白名单字段**(数值/布尔/事件名),
-   * 从源头上杜绝把对话正文写进明文日志 —— 那会毁掉记忆加密的隐私初衷。
-   */
-  const DIAG_FIELDS = { ev: 'str', len: 'num', ms: 'num', peak: 'num', noise: 'bool', str: 'str' };
-  ipcMain.on('diag:note', (_e, p) => {
-    try {
-      if (!p || typeof p !== 'object') return;
-      const safe = {};
-      for (const [k, kind] of Object.entries(DIAG_FIELDS)) {
-        const v = p[k];
-        if (kind === 'num' && typeof v === 'number' && Number.isFinite(v)) safe[k] = v;
-        else if (kind === 'bool' && typeof v === 'boolean') safe[k] = v;
-        else if (kind === 'str' && typeof v === 'string' && v.length <= 160) safe[k] = v;
-      }
-      if (Object.keys(safe).length) logger?.info('[diag]', JSON.stringify(safe));
-    } catch {}
-  });
-
-  ipcMain.handle('app:quit', () => {
-    saveMemNow();
-    globalThis.__quitting = true;
-    app.quit();
-    return true;
-  });
-
-  ipcMain.handle('shell:open-external', (_e, url) => {
-    try {
-      const u = new URL(url);
-      if (['https:', 'http:'].includes(u.protocol)) require('electron').shell.openExternal(u.href);
-      return true;
-    } catch {
-      return false;
-    }
-  });
-}
+const { initIpc, wireIpc } = require('./ipc.cjs');
 
 /** 模式解析:local=本地语音管线,cloud=云端实时语音,demo=演示;auto 或旧版模式名按有无可用端点收敛 */
 function resolveMode() {
@@ -1738,28 +945,12 @@ if (!gotLock) {
   app.quit();
 } else {
   app.on('second-instance', () => {
-    win?.show();
+    windows.getWin()?.show();
   });
 
-  app.whenReady().then(() => {
-    // 密钥落盘加密(Windows 走 DPAPI);须在 app ready 后创建
-    secretBox = createSecretBox({
-      isAvailable: () => {
-        try { return safeStorage.isEncryptionAvailable(); } catch { return false; }
-      },
-      encrypt: (plain) => safeStorage.encryptString(plain).toString('base64'),
-      decrypt: (b64) => safeStorage.decryptString(Buffer.from(b64, 'base64')),
-      warn: (msg) => console.error('[config]', msg),
-    });
-    // 记忆 history 加密(与密钥同源一套 safeStorage,四处都用同一份 DPAPI)
-    memCrypto = createMemoryCrypto({
-      isAvailable: () => {
-        try { return safeStorage.isEncryptionAvailable(); } catch { return false; }
-      },
-      encrypt: (plain) => safeStorage.encryptString(plain).toString('base64'),
-      decrypt: (b64) => safeStorage.decryptString(Buffer.from(b64, 'base64')),
-      warn: (msg) => console.error('[memory]', msg),
-    });
+  app.whenReady().then(async () => {
+    // 先用异步 safeStorage 解开数据密钥,再读配置和记忆。同步接口已弃用。
+    await setupCrypto();
     loadConfig();
     loadMem();
     // 隔夜重开时,昨天那段对话还压在 history 里没归档。不在这里补一刀,
@@ -1792,8 +983,59 @@ if (!gotLock) {
       },
     });
 
+    windows.initWindows({
+      getConfig: () => config,
+      getLogger: () => logger,
+      getTray: () => trayCtl,
+      IS_DEV,
+      APP_SCHEME,
+    });
     registerProtocolHandler();
     grantPermissions();
+    initIpc({
+      maskSecrets,
+      secretState,
+      configStorePath,
+      resolveMode,
+      deepMerge,
+      sanitizePatch,
+      defaults,
+      saveConfig,
+      pickInjectableHistory,
+      memStore,
+      appendHistory,
+      capturePrimaryScreen,
+      buildVisionProvider,
+      visionAsk,
+      resolveIntentLLM,
+      runTaskDeduped,
+      intentCategory,
+      sysctl,
+      petSkins,
+      petSkinRoots,
+      importVrmFile,
+      backendCtx,
+      startBackend,
+      realtimeClient,
+      buildInstructions,
+      realtimeToolDefs,
+      saveMemNow,
+      gpuSafeMode,
+      gpuSafeLevel,
+      SAFE_FLAG_FILE,
+      RUN_SENTINEL_FILE,
+      localIntentCats,
+      SUPPRESS_TTL_MS,
+      getConfig: () => config,
+      setConfig: (next) => { config = next; },
+      getPipelineAuth: () => pipelineAuth,
+      getMemData: () => memData,
+      getScheduler: () => scheduler,
+      getLogger: () => logger,
+      getLlmChain: () => llmChain,
+      getBackendSup: () => backendSup,
+      getRtClient: () => rtClient,
+    });
     wireIpc();
 
     // 本地定时提醒(数据随记忆持久化)
@@ -1803,7 +1045,7 @@ if (!gotLock) {
       notify: (note) => {
         try {
           if (Notification.isSupported()) {
-            new Notification({ title: 'AI 语音助手', body: String(note || ''), silent: false }).show();
+            new Notification({ title: 'AI 桌面伴侣', body: String(note || ''), silent: false }).show();
           }
         } catch (err) {
           logger?.error('[reminder] 系统通知失败', err);
@@ -1816,6 +1058,17 @@ if (!gotLock) {
 
     createWindow();
     createSubtitleWindow();
+    sysctl.setOwnHwndProvider(() => {
+      const list = [];
+      for (const w of [windows.getWin(), windows.getSubWin()]) {
+        if (w && !w.isDestroyed()) list.push(w.getNativeWindowHandle());
+      }
+      return list;
+    });
+    screen.on('display-removed', recoverWindowToVisibleDisplay);
+    screen.on('display-metrics-changed', recoverWindowToVisibleDisplay);
+    startFullscreenWatch();
+    powerMonitor.on('resume', () => sendToRenderer('app:resume', {}));
     // GPU 降级:窗口创建成功且存活 6s 即视为"稳定",本次启动不写入崩溃史。
     armStableSentinel();
 
@@ -1827,7 +1080,7 @@ if (!gotLock) {
         logger?.error('[backend] 自动拉起失败', err?.message || String(err)));
     }
     trayCtl = createTray({
-      win,
+      win: windows.getWin(),
       store: {
         appendLog: (msg) => console.log('[tray]', msg),
       },
@@ -1839,10 +1092,10 @@ if (!gotLock) {
           saveConfig(config);
         },
         applyAlwaysOnTop: () => {
-          if (!win || win.isDestroyed()) return;
+          if (!windows.getWin() || windows.getWin().isDestroyed()) return;
           const wantTop = config.ui?.alwaysOnTop !== false;
-          win.setAlwaysOnTop(wantTop, wantTop ? 'screen-saver' : 'normal');
-          if (subWin && !subWin.isDestroyed()) subWin.setAlwaysOnTop(wantTop, wantTop ? 'screen-saver' : 'normal');
+          windows.getWin().setAlwaysOnTop(wantTop, wantTop ? 'screen-saver' : 'normal');
+          if (windows.getSubWin() && !windows.getSubWin().isDestroyed()) windows.getSubWin().setAlwaysOnTop(wantTop, wantTop ? 'screen-saver' : 'normal');
         },
       },
     });
@@ -1851,8 +1104,9 @@ if (!gotLock) {
       globalThis.__quitting = true;
       // 用户主动退出(托盘)不算"启动早期崩溃",标记本次健康,避免下次误降级。
       if (!globalThis.__gpuSafeEngaged) writeSentinel({ startedAt: bootStartedAt, stable: true });
-      if (stableTimer) clearTimeout(stableTimer);
+      clearStableTimer();
       scheduler?.stop();
+      stopFullscreenWatch();
       // 断开云端实时语音连接(含取消在途重连)
       try { rtClient?.close(); } catch {}
       // 回收本地语音后端整棵进程树(含 Python 自拉的 RVC 孙子进程),不留孤儿占 8797/5050

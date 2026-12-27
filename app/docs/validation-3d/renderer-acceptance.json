@@ -95,7 +95,7 @@
       "value": 0.6968383933401712
     },
     "relaxed": {
-      "value": 0.6968383933401712
+      "value": 0.6950416137496636
     },
     "idle": {
       "mouth": 0,
@@ -128,13 +128,13 @@
       ]
     },
     "speaking": {
-      "mouth": 0.5699889967394798,
+      "mouth": 0.5699904724115269,
       "blink": 0,
       "head": [
-        0.007516492716323137,
+        0.007228741862850767,
         0,
         0,
-        0.9999717507696132
+        0.9999738723042119
       ]
     },
     "sleeping": {
@@ -154,53 +154,53 @@
     {
       "type": "Browser",
       "cpu": {
-        "cumulativeCPUUsage": 1.046875,
+        "cumulativeCPUUsage": 0.873195,
         "percentCPUUsage": 0,
         "idleWakeupsPerSecond": 0
       },
       "memory": {
-        "workingSetSize": 119844,
-        "peakWorkingSetSize": 141164,
-        "privateBytes": 92804
+        "workingSetSize": 150904,
+        "peakWorkingSetSize": 155220,
+        "privateBytes": 70532
       }
     },
     {
       "type": "GPU",
       "cpu": {
-        "cumulativeCPUUsage": 2.15625,
+        "cumulativeCPUUsage": 3.107622,
         "percentCPUUsage": 0,
         "idleWakeupsPerSecond": 0
       },
       "memory": {
-        "workingSetSize": 682904,
-        "peakWorkingSetSize": 684976,
-        "privateBytes": 660436
+        "workingSetSize": 697936,
+        "peakWorkingSetSize": 714844,
+        "privateBytes": 680796
       }
     },
     {
       "type": "Utility",
       "cpu": {
-        "cumulativeCPUUsage": 0.140625,
+        "cumulativeCPUUsage": 0.101628,
         "percentCPUUsage": 0,
         "idleWakeupsPerSecond": 0
       },
       "memory": {
-        "workingSetSize": 47660,
-        "peakWorkingSetSize": 48668,
-        "privateBytes": 14524
+        "workingSetSize": 51256,
+        "peakWorkingSetSize": 52216,
+        "privateBytes": 12152
       }
     },
     {
       "type": "Tab",
       "cpu": {
-        "cumulativeCPUUsage": 3,
+        "cumulativeCPUUsage": 2.612901,
         "percentCPUUsage": 0,
         "idleWakeupsPerSecond": 0
       },
       "memory": {
-        "workingSetSize": 224140,
-        "peakWorkingSetSize": 304352,
-        "privateBytes": 172256
+        "workingSetSize": 246984,
+        "peakWorkingSetSize": 335936,
+        "privateBytes": 196504
       }
     }
   ]

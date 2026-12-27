@@ -7,16 +7,17 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
+import os from 'node:os';
 const require = createRequire(import.meta.url);
 const asar = require('@electron/asar'), { WebSocket } = require('ws');
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const output = path.join(root, 'docs', 'validation-repack-2026-10-12');
+const expectedVersion = JSON.parse(fs.readFileSync(path.join(root, 'package.json'))).version;
+const output = path.join(root, 'docs', `validation-package-${expectedVersion}`);
 fs.mkdirSync(output, { recursive: true });
 fs.writeFileSync(path.join(output, 'packaged-acceptance.json'), JSON.stringify({ passed: false, status: 'running', startedAt: new Date().toISOString() }));
 async function main() {
 const unpacked = path.resolve(process.argv[2] || path.join(root, 'release', 'win-unpacked'));
 const archive = path.join(unpacked, 'resources', 'app.asar');
-const expectedVersion = JSON.parse(fs.readFileSync(path.join(root, 'package.json'))).version;
 const entries = asar.listPackage(archive).map((entry) => entry.replaceAll('\\', '/').replace(/^\//, ''));
 const checks = [];
 function check(name, condition) { checks.push({ name, passed: Boolean(condition) }); assert.ok(condition, name); }
@@ -41,7 +42,7 @@ check('未包含用户配置、Python 环境和开发渲染源码', !entries.som
 check('托盘与窗口图标随包存在', ['icon.ico', 'assets/tray-icon.png'].every((name) => fs.existsSync(path.join(unpacked, 'resources', name))));
 fs.writeFileSync(path.join(output, 'package-content.json'), JSON.stringify({ version: expectedVersion, archiveSha256: sha(fs.readFileSync(archive)), checks, files }, null, 2));
 
-const profile = fs.mkdtempSync(path.join(output, 'packaged-profile-'));
+const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'companion-packaged-profile-'));
 fs.writeFileSync(path.join(profile, 'config.json'), JSON.stringify({ mode: 'demo', localPipeline: { autoStart: false }, ui: { petMode: true, petSkin: 'bundled/vrm-sample', petSkinsDir: profile, alwaysOnTop: false, startMinimized: false } }));
 const server = net.createServer(); await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const port = server.address().port; await new Promise((resolve) => server.close(resolve));
@@ -113,10 +114,10 @@ try {
   const deadline = Date.now() + 10000;
   while (!exited && Date.now() < deadline) await sleep(100);
   check('包内程序正常退出', exited && child.exitCode === 0);
-  fs.writeFileSync(path.join(output, 'packaged-acceptance.json'), JSON.stringify({ passed: true, version: expectedVersion, profile, checks, errors }, null, 2));
+  fs.writeFileSync(path.join(output, 'packaged-acceptance.json'), JSON.stringify({ passed: true, version: expectedVersion, checks, errors }, null, 2));
   console.log('Packaged application acceptance passed:', checks.length, 'checks');
 } catch (error) {
-  fs.writeFileSync(path.join(output, 'packaged-acceptance.json'), JSON.stringify({ passed: false, version: expectedVersion, profile, checks, errors, error: error.message }, null, 2));
+  fs.writeFileSync(path.join(output, 'packaged-acceptance.json'), JSON.stringify({ passed: false, version: expectedVersion, checks, errors, error: error.message }, null, 2));
   console.error(error); process.exitCode = 1;
 } finally {
   ws?.close(); for (const request of pending.values()) { clearTimeout(request.timer); request.reject(new Error('verification ended')); }
@@ -124,6 +125,7 @@ try {
   await Promise.race([closed, sleep(3000)]);
   child.stdout.unpipe(logs); child.stderr.unpipe(logs);
   logs.end();
+  fs.rmSync(profile, { recursive: true, force: true });
 }
 }
 await main().catch((error) => {

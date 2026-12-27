@@ -97,6 +97,8 @@ function createMemoryStore({ dataFile, crypto = null, config = {}, logger = null
   // crypto 允许传函数:main.cjs 里的 memCrypto 要等 app ready 才建,
   // 传对象会在解构那一刻就固化成 null,所以这里惰性取值。
   const cryptoOf = () => (typeof crypto === 'function' ? crypto() : crypto) || null;
+  // config 同样允许传函数。main.cjs 会重新赋值 config,传对象会一直读到启动时那一份。
+  const configOf = () => (typeof config === 'function' ? config() : config) || {};
 
   const log = (...a) => {
     if (logger && typeof logger.error === 'function') logger.error(...a);
@@ -123,7 +125,14 @@ function createMemoryStore({ dataFile, crypto = null, config = {}, logger = null
     try {
       parsed = JSON.parse(raw);
     } catch {
-      return; // 损坏文件:保留默认值,不做任何写入(等待诊断)
+      backup('记忆文件损坏');
+      const bak = `${dataFile()}.bak`;
+      try {
+        parsed = JSON.parse(fs.readFileSync(bak, 'utf8'));
+        log('[memory]', '记忆文件损坏,已改用上一份备份');
+      } catch {
+        return; // 没有可用备份:保留默认值,损坏文件已经另存
+      }
     }
     if (!parsed || typeof parsed !== 'object') return;
 
@@ -153,17 +162,19 @@ function createMemoryStore({ dataFile, crypto = null, config = {}, logger = null
       if (f && typeof f === 'object' && f.source !== 'auto' && f.source !== 'user') f.source = 'user';
     }
 
-    // 迁移:老明文数组 + 加密可用 -> 备份后立即加密重写
+    // 迁移:老明文数组或旧 enc:v1 密文 + 加密可用 -> 备份后立即按当前格式重写
     const hadPlainHistory = Array.isArray(parsed.history) && !isEncryptedValue(parsed.history);
     const hadPlainEpisodes = (Array.isArray(parsed.episodes) && !isEncryptedValue(parsed.episodes))
       || (parsed.episodes === undefined && state.episodes.length > 0);
-    if ((hadPlainHistory || hadPlainEpisodes) && c?.isAvailable?.()) {
+    const hadLegacyHistory = typeof parsed.history === 'string' && parsed.history.startsWith('enc:v1:');
+    const hadLegacyEpisodes = typeof parsed.episodes === 'string' && parsed.episodes.startsWith('enc:v1:');
+    if ((hadPlainHistory || hadPlainEpisodes || hadLegacyHistory || hadLegacyEpisodes) && c?.isAvailable?.() && !decryptFailed) {
       try {
-        backup('明文记忆迁移加密');
+        backup(hadLegacyHistory || hadLegacyEpisodes ? '旧密文记忆迁移' : '明文记忆迁移加密');
         saveNow();
-        log('[memory] 已将明文记忆加密落盘');
+        log(hadLegacyHistory || hadLegacyEpisodes ? '[memory] 已将旧密文记忆改写为新格式' : '[memory] 已将明文记忆加密落盘');
       } catch (err) {
-        log('[memory] 记忆迁移备份失败,保持明文:', err.message);
+        log('[memory] 记忆迁移备份失败,保持原文件:', err.message);
       }
     }
   }
@@ -177,7 +188,18 @@ function createMemoryStore({ dataFile, crypto = null, config = {}, logger = null
       const lock = (v) => (c && c.isAvailable?.() ? c.lockHistory(v) : v);
       // 只把 history / episodes 密文写进磁盘;内存中的 state 保持明文数组供链路使用
       const toWrite = { ...state, history: lock(state.history), episodes: lock(state.episodes) };
-      fs.writeFileSync(dataFile(), JSON.stringify(toWrite, null, 2), 'utf8');
+      const file = dataFile();
+      const tmp = `${file}.${process.pid}.tmp`;
+      fs.writeFileSync(tmp, JSON.stringify(toWrite, null, 2), 'utf8');
+      if (fs.existsSync(file)) {
+        try { fs.copyFileSync(file, `${file}.bak`); } catch {}
+      }
+      try {
+        fs.renameSync(tmp, file);
+      } catch {
+        fs.copyFileSync(tmp, file);
+        fs.unlinkSync(tmp);
+      }
     } catch (err) {
       log('[memory] 写入失败:', err.message);
     }
@@ -196,10 +218,11 @@ function createMemoryStore({ dataFile, crypto = null, config = {}, logger = null
    *          调用方拿去跑 buildSummaryRequest;归档前先 markArchived()。
    */
   function appendHistory(role, content, { idleMs, now = Date.now() } = {}) {
-    const max = Number(config.memory?.maxHistory) || 200;
-    const idle = Number(idleMs ?? (Number(config.memory?.sessionIdleMinutes) || 120) * 60 * 1000);
-    const maxPendingTurns = Number(config.memory?.episodeMaxPendingTurns) || 30;
-    const minTurns = Number(config.memory?.episodeMinTurns) || 2;
+    const memory = configOf().memory || {};
+    const max = Number(memory.maxHistory) || 200;
+    const idle = Number(idleMs ?? (Number(memory.sessionIdleMinutes) || 120) * 60 * 1000);
+    const maxPendingTurns = Number(memory.episodeMaxPendingTurns) || 30;
+    const minTurns = Number(memory.episodeMinTurns) || 2;
 
     const segment = pendingSegmentFrom(state, { now, idleMs: idle, maxPendingTurns, minTurns });
 
@@ -214,17 +237,22 @@ function createMemoryStore({ dataFile, crypto = null, config = {}, logger = null
 
   /** 启动时补归档:隔夜后重开,昨天那段还压在 history 里没归档,不补就永远答不出「上次聊了啥」 */
   function pendingSegment({ now = Date.now() } = {}) {
-    const idle = (Number(config.memory?.sessionIdleMinutes) || 120) * 60 * 1000;
+    const memory = configOf().memory || {};
+    const idle = (Number(memory.sessionIdleMinutes) || 120) * 60 * 1000;
     return pendingSegmentFrom(state, {
       now,
       idleMs: idle,
-      maxPendingTurns: Number(config.memory?.episodeMaxPendingTurns) || 30,
-      minTurns: Number(config.memory?.episodeMinTurns) || 2,
+      maxPendingTurns: Number(memory.episodeMaxPendingTurns) || 30,
+      minTurns: Number(memory.episodeMinTurns) || 2,
     });
   }
 
-  function markArchived() {
-    state.archivedTurns = state.history.length;
+  function markArchived(turns) {
+    if (Number.isFinite(turns)) {
+      state.archivedTurns = Math.min(state.history.length, (Number(state.archivedTurns) || 0) + Math.max(0, turns));
+    } else {
+      state.archivedTurns = state.history.length;
+    }
     state.lastArchiveTs = Date.now();
     saveSoon();
   }
@@ -242,10 +270,12 @@ function createMemoryStore({ dataFile, crypto = null, config = {}, logger = null
     for (const f of state.facts) {
       const fn = normFact(f?.text);
       if (fn && (fn === n || fn.includes(n) || n.includes(fn))) {
+        // 新说法更具体时更新原文,避免「我喜欢猫,但是对猫毛过敏」被旧的「我喜欢猫」吃掉
+        if (n.includes(fn) && n !== fn) f.text = t;
         f.ts = ts;
         f.source = f.source === 'user' ? 'user' : source;
         saveSoon();
-        return { added: false, fact: f };
+        return { added: n.includes(fn) && n !== fn, fact: f };
       }
     }
     const fact = { text: t, ts, hitCount: 0, lastUsedAt: 0, source };
@@ -257,7 +287,7 @@ function createMemoryStore({ dataFile, crypto = null, config = {}, logger = null
 
   /** 超限时按「打分最低」淘汰;hitCount >= 5 的与用户显式记的受保护 */
   function pruneFacts() {
-    const max = Number(config.memory?.factsMax) || 300;
+    const max = Number(configOf().memory?.factsMax) || 300;
     if (state.facts.length <= max) return;
     const now = Date.now();
     const scored = state.facts.map((f, i) => ({
@@ -310,7 +340,7 @@ function createMemoryStore({ dataFile, crypto = null, config = {}, logger = null
 
   /** 超限时先丢最旧最不重要的(月度合并可在上层做,这里只做兜底淘汰) */
   function pruneEpisodes() {
-    const max = Number(config.memory?.episodesMax) || 500;
+    const max = Number(configOf().memory?.episodesMax) || 500;
     if (state.episodes.length <= max) return;
     state.episodes = state.episodes
       .map((ep, i) => ({ ep, i }))

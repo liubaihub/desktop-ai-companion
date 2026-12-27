@@ -149,6 +149,54 @@ function reminderDelayMinutes(word, unit) {
   return unit === '小时' ? Math.round(n * 60) : Math.max(1, Math.round(n));
 }
 
+const DAY_OFFSET = { 今天: 0, 今晚: 0, 明天: 1, 明晚: 1, 后天: 2 };
+
+/** 把口语时段换成 24 小时制。没有时段时返回原小时,交给调用方决定上午还是下午。 */
+function hourWithPeriod(hour, period) {
+  if (!period) return hour;
+  if (period === '凌晨') return hour === 12 ? 0 : hour;
+  if (period === '早上' || period === '上午') return hour === 12 ? 12 : hour;
+  if (period === '中午') {
+    if (hour === 12 || hour === 0) return 12;
+    if (hour >= 1 && hour <= 4) return hour + 12;
+    return hour;
+  }
+  if (period === '下午' || period === '晚上' || period === '夜里') {
+    if (hour === 12) return period === '下午' ? 12 : 0;
+    if (hour < 12) return hour + 12;
+    return hour;
+  }
+  return hour;
+}
+
+/**
+ * 没说上午下午时:
+ * - 今天取还没到的那一个三点(上午已过就用下午);
+ * - 明天、后天的 1 到 6 点按下午算,避免「明天下午三点」以外的「明天三点」落到凌晨。
+ */
+function resolveBareHour(hour, minute, dayOffset, now) {
+  if (hour > 12 || hour === 0) return { hour, dayOffset };
+  if (dayOffset >= 1) {
+    if (hour >= 1 && hour <= 6) return { hour: hour + 12, dayOffset };
+    return { hour, dayOffset };
+  }
+  const clock = now instanceof Date ? now : new Date(now);
+  for (const candidate of [hour, hour + 12]) {
+    if (candidate > 23) continue;
+    const at = new Date(clock.getFullYear(), clock.getMonth(), clock.getDate(), candidate, minute, 0, 0);
+    if (at.getTime() > clock.getTime()) return { hour: candidate, dayOffset: 0 };
+  }
+  return { hour, dayOffset: 1 };
+}
+
+function parseMinuteToken(token) {
+  if (!token) return 0;
+  if (token === '半') return 30;
+  if (token === '一刻') return 15;
+  const n = cnNumber(String(token).replace(/分$/, ''));
+  return n === null ? null : n;
+}
+
 /** 危险操作检测:命中返回 { type:'danger', word },否则 null */
 export function dangerousIntent(text) {
   const s = String(text || '');
@@ -191,7 +239,7 @@ export function extractWeatherCity(text) {
  * @param {string} text 用户完整语句
  * @returns {object|null} 意图 { type, target?, value? }
  */
-export function parseIntent(text) {
+export function parseIntent(text, now = new Date()) {
   const raw = String(text || '').trim();
   if (!raw || raw.length > 60) return null; // 过长的多半是聊天不是指令
 
@@ -297,31 +345,44 @@ export function parseIntent(text) {
   }
 
   // ---------- 定时提醒(先于搜索/打开) ----------
+  if (/取消(全部|所有)?(的)?(提醒|待办)|把(全部|所有)?(提醒|待办)(都)?取消/.test(raw)) {
+    return { type: 'reminder_cancel', all: /全部|所有/.test(raw) };
+  }
   if (/查看(我的)?(提醒|待办|日程)|有什么(提醒|待办)|(提醒|待办)列表/.test(raw)) {
     return { type: 'reminder_list' };
   }
   // X分钟后/小时后 提醒我 Y("五分钟后打开微信"也是提醒,不是立即打开)
   const rm = raw.match(/(?:过|等)?\s*(\d{1,3}|[一二两三四五六七八九十百]+|半)\s*(?:个)?\s*(分钟|小时)(?:后)?\s*(?:提醒|叫我|喊我|告诉我|通知我|催我|到点叫)?\s*(?:去|要|做|一下|的)?\s*(.+)/);
-  if (rm) {
+  if (rm && !/每天|每日/.test(raw)) {
     const minutes = reminderDelayMinutes(rm[1], rm[2]);
     const note = stripReminderNote(rm[3]);
     if (minutes !== null && note) return { type: 'reminder', delayMinutes: minutes, note };
   }
   // 绝对时刻:X点Y分 提醒我 Z(必须有提醒词/今天明天等触发,防误伤"三点水"类)
-  const rmAt = raw.match(/(?:提醒|记住|记得|帮我)?\s*(今天|明天|后天|今晚|明晚)?\s*(?:凌晨|早上|上午|中午|下午|晚上|夜里)?\s*(\d{1,2}|[一二两三四五六七八九十]{1,3})\s*[点时:：]\s*(\d{1,2})?\s*分?\s*(?:提醒|叫我|喊我|告诉我|通知我|到点|记得)?\s*(?:去|要|做|一下|的)?\s*(.+)/);
+  const rmAt = raw.match(/(每天|每日)?\s*(?:提醒|记住|记得|帮我)?\s*(今天|明天|后天|今晚|明晚)?\s*(凌晨|早上|上午|中午|下午|晚上|夜里)?\s*(\d{1,2}|[一二两三四五六七八九十]{1,3})\s*[点时:：]\s*(半|一刻|(?:\d{1,2}|[一二两三四五六七八九十]{1,3})\s*分?)?\s*(?:提醒|叫我|喊我|告诉我|通知我|到点|记得)?\s*(?:去|要|做|一下|的)?\s*(.+)/);
   if (rmAt) {
     const hasReminderVerb = /(提醒|叫我|喊我|告诉我|通知我|到点|记住|记得)/.test(raw);
-    const dayLead = /今天|明天|后天|今晚|明晚/.test(raw);
+    const dayLead = /今天|明天|后天|今晚|明晚|每天|每日/.test(raw);
     const hasActionVerb = /打开|启动|运行|开启|删除|搜索|搜一下|播放|暂停|截屏|锁屏|调节|调/.test(raw);
     const trigger = hasReminderVerb || (dayLead && !hasActionVerb);
-    const hour = cnNumber(rmAt[2]);
-    const minute = rmAt[3] ? cnNumber(rmAt[3]) : 0;
-    const note = stripReminderNote(rmAt[4]);
-    if (trigger && hour !== null && hour <= 23 && minute !== null && note) {
+    let hour = cnNumber(rmAt[4]);
+    const minute = parseMinuteToken(rmAt[5]);
+    const note = stripReminderNote(rmAt[6]);
+    const repeat = rmAt[1] ? 'daily' : undefined;
+    let dayOffset = DAY_OFFSET[rmAt[2]] ?? 0;
+    const period = rmAt[3] || (rmAt[2] === '今晚' || rmAt[2] === '明晚' ? '晚上' : '');
+    if (trigger && hour !== null && hour <= 23 && minute !== null && minute <= 59 && note) {
+      if (period) hour = hourWithPeriod(hour, period);
+      else {
+        const resolved = resolveBareHour(hour, minute, dayOffset, now);
+        hour = resolved.hour;
+        dayOffset = resolved.dayOffset;
+      }
       return {
         type: 'reminder',
-        at: { dayOffset: { 今天: 0, 今晚: 0, 明天: 1, 明晚: 1, 后天: 2 }[rmAt[1]] ?? 0, hour, minute },
+        at: { dayOffset, hour, minute },
         note,
+        ...(repeat ? { repeat } : {}),
       };
     }
   }
@@ -341,7 +402,9 @@ export function parseIntent(text) {
   }
 
   // ---------- 删除(回收站) ----------
-  m = raw.match(/(?:删除|删掉|删了|删一下|移除|清掉|丢进回收站)\s*(.+)/);
+  // 动词必须在句首(请/帮我除外),避免「我不小心删了报告怎么办」被当成删除指令。
+  const trashLead = raw.replace(/^(请|帮我|麻烦你?|帮忙)\s*/, '');
+  m = trashLead.match(/^(?:删除|删掉|删一下|移除|清掉|丢进回收站)\s*(.+)/);
   if (m) {
     const target = extractTarget(m[1]);
     if (target) return { type: 'trash', target };
@@ -360,7 +423,7 @@ export function parseIntent(text) {
  * 只看关键词,不联网 —— 命中才发起 LLM 函数调用。
  */
 export function looksLikeCommand(text) {
-  return /打开|关闭|关掉|启动|运行|音量|声音|亮度|屏幕|静音|暂停|播放|下一首|上一首|切歌|截屏|截图|锁屏|最小化|桌面|窗口|切换|搜索|搜一下|百度|谷歌|查一下|查查|天气|几点|几号|星期|删除|删掉|清掉|移除|重启|吵|暗|太亮|网址|官网|网站/.test(
+  return /打开|关闭|关掉|启动|运行|音量|声音|亮度|屏幕|静音|暂停|播放|下一首|上一首|切歌|截屏|截图|锁屏|最小化|桌面|窗口|切换|搜索|搜一下|百度|谷歌|查一下|查查|天气|几点|几号|星期|删除|删掉|清掉|移除|重启|吵|暗|太亮|网址|官网|网站|提醒|待办/.test(
     String(text || '')
   );
 }

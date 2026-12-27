@@ -43,7 +43,11 @@ async function boot(config, mode = 'cloud') {
     clearTimeout(timer) { timers.delete(timer); },
     lookAtScreen: async () => {},
     window: { companion: {
-      getConfig: async () => ({ config: currentConfig, resolvedMode: currentMode }), on() {},
+      getConfig: async () => ({
+        config: currentConfig,
+        resolvedMode: currentMode,
+        secretState: { 'realtime.apiKey': !!(currentConfig.realtime?.apiKey) },
+      }), on() {},
       addHistory: async () => {}, addFact: async () => true, resolveIntent: async () => null,
       runTask: async (intent) => { tasks.push(intent); return { ok: true, spoken: '完成' }; },
       pipelineEnsure: async () => {},
@@ -88,10 +92,23 @@ test('text wake settings hot apply and awakeSeconds zero does not schedule sleep
   assert.equal(app.sessions[0].answers.length, 2);
 });
 
+test('local typed chat still answers when the voice engine has not started', async () => {
+  const app = await boot({ voice: { wakeRequired: false } }, 'local');
+  app.sessions[0].started = false;
+  await app.orb.text('你好吗');
+  assert.deepEqual(app.sessions[0].answers, ['你好吗']);
+});
+
 test('demo-to-local mode changes preserve screen context subscription', async () => {
   const app = await boot({ voice: {} }, 'demo');
   await app.save({ voice: {} }, 'local');
   await app.bus.emit('screen:note', '合成测试屏幕摘要');
   assert.deepEqual(app.sessions[0].context, ['合成测试屏幕摘要']);
   assert.deepEqual(app.sessions[0].spoken, ['我看了一下,合成测试屏幕摘要']);
+});
+
+test('only StepFun key in demo mode prompts switching to cloud', async () => {
+  const app = await boot({ mode: 'auto', voice: {}, realtime: { apiKey: 'step-test' } }, 'demo');
+  const toasts = app.events.filter(([name]) => name === 'ui:toast').map(([, payload]) => payload?.text || '');
+  assert.equal(toasts.some((text) => text.includes('云端')), true);
 });

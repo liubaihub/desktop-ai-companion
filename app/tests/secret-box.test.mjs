@@ -71,10 +71,28 @@ test('encrypt 抛错:lock 保持明文并告警(不阻断保存)', () => {
 test('isEncryptedValue:前缀判定边界', () => {
   assert.equal(isEncryptedValue(`${SECRET_PREFIX}abc`), true);
   assert.equal(isEncryptedValue('enc:v1:'), true);
-  assert.equal(isEncryptedValue('enc:v2:abc'), false);
+  assert.equal(isEncryptedValue('enc:v2:abc'), true);
   assert.equal(isEncryptedValue('sk-enc:v1:'), false); // 真实 Key 格式不会误判
   assert.equal(isEncryptedValue(''), false);
   assert.equal(isEncryptedValue(null), false);
+});
+
+test('指定 enc:v2 前缀时新密文用新格式,旧 enc:v1 仍可解开', () => {
+  const box = createSecretBox({
+    isAvailable: () => true,
+    prefix: 'enc:v2:',
+    encrypt: (s) => Buffer.from(s, 'utf8').toString('base64'),
+    decrypt: (b, prefix) => {
+      if (prefix === 'enc:v1:') return `legacy:${Buffer.from(b, 'base64').toString('utf8')}`;
+      return Buffer.from(b, 'base64').toString('utf8');
+    },
+  });
+  const locked = box.lock('sk-new');
+  assert.ok(locked.startsWith('enc:v2:'));
+  assert.equal(box.unlock(locked), 'sk-new');
+  const legacy = `enc:v1:${Buffer.from('old', 'utf8').toString('base64')}`;
+  assert.equal(box.unlock(legacy), 'legacy:old');
+  assert.equal(box.lock(legacy), legacy);
 });
 
 test('返回对象必须暴露 isAvailable(main.cjs 明文密钥加密落盘分支依赖它)', () => {

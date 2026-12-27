@@ -30,7 +30,7 @@ const CLOUD_LOCAL_TYPES = new Set([
   'minimize_all', 'close_window', 'switch_window',
   'media_playpause', 'media_next', 'media_prev',
   'search_web', 'time', 'weather',
-  'reminder', 'reminder_list',
+  'reminder', 'reminder_list', 'reminder_cancel',
   'look_screen',
 ]);
 
@@ -46,7 +46,7 @@ async function demoReply(text) {
 }
 
 async function boot() {
-  let { config, resolvedMode: bootMode } = await window.companion.getConfig();
+  let { config, resolvedMode: bootMode, secretState } = await window.companion.getConfig();
   let mode = bootMode; // 设置面板切换模式后会重赋值(会话随之重建)
 
   const orb = new Orb();
@@ -117,6 +117,10 @@ async function boot() {
       ok: false,
       spoken: `任务执行出错:${err.message}`,
     }));
+    if (res?.needConfirm && res.token) {
+      beginPending({ kind: 'trash', token: res.token, spoken: res.spoken });
+      return res;
+    }
     bus.emit('ui:subtitle-flash', res.spoken || (res.ok ? '办好了~' : '没办成…'));
     bus.emit('app:state', 'idle');
     // 文字通道触发的指令,结果要念出来(语音通道云端模式由模型播报 function_call 结果)
@@ -126,77 +130,84 @@ async function boot() {
     return res;
   }
 
-  // ---------- 电源操作:语音触发 + 二次确认(安全核心) ----------
-  // 第一次说"关机/重启"只询问、绝不执行;明确确认后才排程(shutdown /t 30,可"取消关机")。
-  // 12 秒内没确认自动作废,避免日后随口一句"好的"误触。
-  const POWER_CONFIRM_MS = 12000;
-  let pendingPower = null; // { kind:'shutdown'|'restart', timer }
+  // ---------- 二次确认:关机/重启,以及删除文件 ----------
+  // 第一次只询问、绝不执行。12 秒内没确认自动作废,避免日后随口一句"好的"误触。
+  const ACTION_CONFIRM_MS = 12000;
+  let pendingAction = null; // { kind:'shutdown'|'restart'|'trash', token?, timer }
 
   function sayLine(text) {
     bus.emit('ui:subtitle-flash', text);
-    if (session?.started && session?.speak) session.speak(text.replace(/[⛔🌙😴🎙🔇👀]/g, '').trim());
+    if (session?.started && session?.speak) session.speak(text.replace(/[⛔🌙😴🎙🔇👀⚠️]/g, '').trim());
   }
 
-  function clearPendingPower(silent) {
-    if (pendingPower?.timer) clearTimeout(pendingPower.timer);
-    const had = !!pendingPower;
-    pendingPower = null;
+  function clearPendingAction(silent) {
+    if (pendingAction?.timer) clearTimeout(pendingAction.timer);
+    const had = !!pendingAction;
+    pendingAction = null;
     if (had && !silent) sayLine('已取消这次操作。');
   }
 
+  function beginPending({ kind, token, spoken }) {
+    if (pendingAction?.timer) clearTimeout(pendingAction.timer);
+    sayLine(spoken);
+    addAssistant(spoken);
+    pendingAction = {
+      kind,
+      token,
+      timer: setTimeout(() => {
+        if (pendingAction) {
+          pendingAction = null;
+          sayLine('确认超时,我就当你不想操作啦。');
+        }
+      }, ACTION_CONFIRM_MS),
+    };
+  }
+
   /**
-   * 处理电源相关语句。
-   * @returns 'handled'=已消费这句(含询问/确认/取消) | null=与电源无关,继续正常流程
+   * 处理待确认操作和电源语句。
+   * @returns 'handled'=已消费这句 | null=无关,继续正常流程
    */
   function handlePower(rawText) {
     const text = String(rawText || '').replaceAll(wakeWord, '').trim();
 
-    // 1) 正在等确认:这句优先解释为 确认/否认
-    if (pendingPower) {
+    if (pendingAction) {
       const ans = readConfirm(text);
-      const kind = pendingPower.kind;
+      const pending = pendingAction;
       if (ans === 'yes') {
-        if (pendingPower.timer) clearTimeout(pendingPower.timer);
-        pendingPower = null;
-        const verb = kind === 'shutdown' ? '关机' : '重启';
-        addAssistant(`好的,我这就安排${verb}。`);
-        // value=30:系统层排程 30 秒,期间仍可喊「取消关机/重启」
-        executeIntent({ type: kind === 'shutdown' ? 'power_shutdown' : 'power_restart', value: 30 });
+        if (pending.timer) clearTimeout(pending.timer);
+        pendingAction = null;
+        if (pending.kind === 'trash') {
+          executeIntent({ type: 'trash_confirm', token: pending.token });
+        } else {
+          const verb = pending.kind === 'shutdown' ? '关机' : '重启';
+          addAssistant(`好的,我这就安排${verb}。`);
+          executeIntent({ type: pending.kind === 'shutdown' ? 'power_shutdown' : 'power_restart', value: 30 });
+        }
         return 'handled';
       }
       if (ans === 'no') {
-        clearPendingPower(false);
+        clearPendingAction(false);
         addAssistant('好的,先不操作。');
         return 'handled';
       }
-      // 说了无关的话:作废本次确认,但不消费这句,让它照常走聊天/指令
-      if (pendingPower?.timer) clearTimeout(pendingPower.timer);
-      pendingPower = null;
+      if (pending.timer) clearTimeout(pending.timer);
+      pendingAction = null;
       return null;
     }
 
-    // 2) 没有待确认:识别关机/重启/取消
     const power = powerIntent(text);
     if (!power) return null;
 
     if (power === 'cancel') {
-      // 用户可能在别处排过系统关机,也尝试撤销
       executeIntent({ type: 'power_cancel' });
       return 'handled';
     }
 
     const verb = power === 'shutdown' ? '关机' : '重启';
-    sayLine(`⚠️ 确定要${verb}吗?说「确认${verb}」我就安排,说「取消」或不理我就当没这回事。`);
-    addAssistant(`确定要${verb}吗?请确认。`);
-    pendingPower = {
+    beginPending({
       kind: power,
-      timer: setTimeout(() => {
-        if (pendingPower) {
-          pendingPower = null;
-          sayLine('确认超时,我就当你不想操作啦。');
-        }
-      }, POWER_CONFIRM_MS),
-    };
+      spoken: `⚠️ 确定要${verb}吗?说「确认${verb}」我就安排,说「取消」或不理我就当没这回事。`,
+    });
     return 'handled';
   }
 
@@ -283,18 +294,20 @@ async function boot() {
       return;
     }
 
-    if (mode === 'local' || mode === 'cloud') {
-      // 本地/云端:文字与语音共用同一个大脑(本地=主进程文字模型;云端=Realtime 会话)
+    if (mode === 'local' && session) {
+      // 文字模型在主进程,不依赖 Python。引擎没起来时仍可打字聊天。
+      session.answerUtterance(text);
+      return;
+    }
+
+    if (mode === 'cloud') {
       if (session?.started) {
         session.answerUtterance(text);
         return;
       }
       bus.emit('ui:toast', {
         kind: 'warn',
-        text:
-          mode === 'local'
-            ? '本地语音引擎还没就绪,可到 ⚙️ 查看后端状态并点「重试连接」。'
-            : '云端语音还没连上,请到 ⚙️ 检查阶跃 API Key 与网络。',
+        text: '云端语音还没连上,请到 ⚙️ 检查阶跃 API Key 与网络。',
       });
       return;
     }
@@ -322,7 +335,7 @@ async function boot() {
       //    删除类(trash)不放开:云端转写质量波动,误听误删代价高。
       // 2) 其余交给云端模型自动应答(server_vad 已触发,不显式 answerUtterance 以免重复);
       //    云端 function_call 仍保留为兜底,与本地通路由主进程 4s 意图去重防双执行。
-      if (powerIntent(t) || (pendingPower && readConfirm(String(t).replaceAll(wakeWord, '').trim()))) {
+      if (powerIntent(t) || (pendingAction && readConfirm(String(t).replaceAll(wakeWord, '').trim()))) {
         session?.interrupt?.('voice power');
       }
       if (handlePower(t) === 'handled') return;
@@ -354,7 +367,7 @@ async function boot() {
       return;
     }
     // 电源操作:关机/重启二次确认(与文字路径同一状态机);先掐断模型抢话,再由状态机播报
-    if (powerIntent(t) || (pendingPower && readConfirm(String(t).replaceAll(wakeWord, '').trim()))) {
+    if (powerIntent(t) || (pendingAction && readConfirm(String(t).replaceAll(wakeWord, '').trim()))) {
       session?.interrupt?.('voice power');
     }
     if (handlePower(t) === 'handled') return;
@@ -479,6 +492,13 @@ async function boot() {
     session.start();
   }
 
+  window.companion.on('app:resume', () => {
+    if (!session) return;
+    session._restartMicSoon?.();
+    if (mode === 'cloud') window.companion.rtConnect?.().catch(() => {});
+    if (mode === 'local' && !session.started) session.start();
+  });
+
   // 单击球:睡眠中先唤醒,否则开合面板
   orb.onOrbClick(() => {
     if (session?.started && session.sleeping) {
@@ -494,6 +514,10 @@ async function boot() {
   // 选了云端但缺 Key:主进程已回落,这里指路补 Key,避免"以为在云端实际在本地"的错觉
   if (config.mode === 'cloud' && mode !== 'cloud') {
     bus.emit('ui:toast', { kind: 'warn', text: '云端模式还没配阶跃 API Key,已临时回落。请到 ⚙️「云端实时语音」填写 Key。' });
+  }
+  // 只填了阶跃 Key 时 auto 会落到演示/本地,需要明确提示改成云端模式
+  if (secretState?.['realtime.apiKey'] && mode !== 'cloud' && config.mode !== 'cloud') {
+    bus.emit('ui:toast', { kind: 'warn', text: '已保存阶跃 Key。要用云端实时语音,请到 ⚙️ 把运行模式改成「云端」。' });
   }
 }
 

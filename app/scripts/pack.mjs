@@ -16,9 +16,11 @@ fs.mkdirSync(output, { recursive: true });
 const staging = fs.mkdtempSync(path.join(output, '.pack-'));
 const artifact = `AI 桌面伴侣 Setup ${pkg.version}-${stamp}.exe`;
 const args = process.argv.slice(2);
+const electronDist = path.join(root, 'node_modules', 'electron', 'dist');
 const ebArgs = [...(args.length ? args : ['--win', '--config', 'electron-builder.yml']),
   `--config.directories.output=${staging}`,
-  `--config.artifactName=${artifact}`];
+  `--config.artifactName=${artifact}`,
+  `--config.electronDist=${electronDist}`];
 try {
   if (!fs.existsSync(cli)) throw new Error('找不到 electron-builder，请先安装开发依赖');
   console.log('[pack] 本次构建目录:', staging);
