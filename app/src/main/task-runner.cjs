@@ -15,7 +15,9 @@
 
 const fsp = require('node:fs/promises');
 const path = require('node:path');
-const { app, shell, desktopCapturer, screen } = require('electron');
+// Electron 仅在桌面运行时可用；纯逻辑测试/CI 无 Electron 二进制时容错加载。
+let app, shell, desktopCapturer, screen;
+try { ({ app, shell, desktopCapturer, screen } = require('electron')); } catch { app = shell = desktopCapturer = screen = undefined; }
 const sysctl = require('./system-ctl.cjs');
 const { createScanCache } = require('./scan-cache.cjs');
 const { pruneDir } = require('./retention.cjs');
